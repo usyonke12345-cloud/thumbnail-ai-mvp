@@ -71,9 +71,10 @@ export async function runThreeVariants({payload,projectName,gallery,history,root
   return {successes,saveErrors,errors};
  }catch(error){
   const message=error.name==='AbortError'?'3案の応答を待つ期限を超えました。生成・課金の状況は未確認です。':error.message;
+  notice.textContent='3案の生成結果を確認できませんでした。各案の表示理由を確認してください。';
   for(let index=0;index<3;index++){
    if(finished.has(index))continue;
-   cards[index].append(element('p',message));
+   cards[index].replaceChildren(element('h3',`案${String.fromCharCode(65+index)}`),element('p',message));
    await finish(index,error.name==='AbortError'?'timeout':error.apiError?'api_error':'network_error',{error:message});
   }
   throw error;

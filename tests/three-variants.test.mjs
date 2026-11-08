@@ -157,3 +157,15 @@ test('health refresh keeps the three-image label and explains insufficient batch
  calls=13;await scope.checkAIStatus();assert.equal(control.disabled,true);assert.match(aiStatus.textContent,/3枚分必要/);
  count.value='1';await scope.checkAIStatus();assert.equal(control.disabled,false);assert.match(control.textContent,/1枚.*残り2回/);
 });
+
+test('a rejected reference preflight removes waiting labels from every card and never saves a generated image',async()=>{
+ const nodes=[];
+ const document={createElement:tag=>{const node={tag,children:[],style:{},append(...values){this.children.push(...values);},replaceChildren(...values){this.children=values;}};nodes.push(node);return node;}};
+ const root=document.createElement('section'),finished=[];let id=0,requests=0;
+ const message='条件確認済み・観察済みの実例が99/100件です。生成は行っていません。';
+ await assert.rejects(()=>runThreeVariants({payload:input(),projectName:'',document,root,gallery:{remember(){assert.fail('No image was generated');}},history:{start:async()=> 'attempt-'+id++,finish:async(id,value)=>finished.push({id,...value})},onResult(){assert.fail('No result to show');},onStatus(){},fetchImpl:async()=>{requests++;return Response.json({error:{code:'REFERENCE_LIBRARY_INCOMPLETE',message}},{status:503});}}),error=>error.apiError&&error.message===message);
+ assert.equal(requests,1);assert.equal(finished.length,3);assert.ok(finished.every(item=>item.status==='api_error'));
+ const text=node=>[node.textContent??'',...node.children.map(text)].join(' ');
+ assert.doesNotMatch(text(root),/生成を待っています/);assert.match(root.children[0].textContent,/確認できませんでした/);
+ for(const card of root.children.slice(1))assert.match(text(card),/99\/100件/);
+});
