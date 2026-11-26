@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!backend/
+!backend/**
+!frontend/
+!frontend/**
+!shared/
+!shared/**
+!assets/
+!assets/fonts/
+!assets/fonts/**
+!scripts/
+!scripts/start-deployment.mjs
+!scripts/account-backup.mjs

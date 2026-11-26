@@ -1,6 +1,9 @@
+import {accountClient,mountAccountMenu} from './account-client.js';
+import {createAccountHistoryStorage,createAccountAttemptStorage} from './account-history.js';
 import {createMultiPhotoInput} from './multi-photo.js';
 import {cropPlacement,fitHeadline,suggestPhotoLayouts} from './editor-layout.js';
-import {loadDraft,saveDraft,deleteDraft,validateDraft} from './editor-draft.js';
+import {loadDraft,saveDraft,deleteDraft,validateDraft} from './editor-session-storage.js';
+import {createCreationHistory} from './creation-history.js';
 import {createCompleteGallery} from './complete-gallery.js';
 import {createEditorDesignGuide} from './editor-design-guide.js';
 import {createImageSaveControls} from './image-save.js';
@@ -13,7 +16,11 @@ import {fromDataUrl,toDataUrl,hashBytes} from './local-archive.js';
 import {createValidationA} from './validation-a.js';
 import {requireVisualIntent} from '../shared/complete-designs.mjs';
 let feedbackMemory=null,validationA=null;
-const completeGallery=createCompleteGallery({root:document.querySelector('#complete-comparison'),onRevise:prepareRevision,onRecordsChanged:()=>feedbackMemory?.refresh()});
+const isPublicEditor=document.body?.dataset?.editorView==='public';
+const accountState=isPublicEditor?await accountClient.session():{enabled:false};
+const editorRequest=isPublicEditor?accountClient.request:fetch;
+if(isPublicEditor)mountAccountMenu(document.querySelector('#editor-account'));
+const completeGallery=isPublicEditor?createCreationHistory({root:document.querySelector('#creation-history'),...(accountState.enabled?{storage:createAccountHistoryStorage()}: {})}):createCompleteGallery({root:document.querySelector('#complete-comparison'),onRevise:prepareRevision,onRecordsChanged:()=>feedbackMemory?.refresh()});
 const storedFiles=[null,null];let completedResult=null,activeRevision=null,restoring=true,saveTimer,saveQueue=Promise.resolve();
 function captureCurrentDraft(){const additionalPhotos=typeof multiPhotos!=='undefined'?multiPhotos.capture():[];return {version:1,...(additionalPhotos.length?{additionalPhotos}:{}),referenceMode:document.querySelector('#ai-reference-mode')?.value??'required',validationA:validationA?.record(),feedbackSettings:feedbackMemory?.settings(),layout:layout.value,settings,files:storedFiles,headline:headline.value,headlineMode:document.querySelector('#ai-headline-mode').value,design:document.querySelector('#ai-design').value,visualIntent:document.querySelector('#ai-visual-intent').value,title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,composition:document.querySelector('#ai-composition').value,accent:accent.value,position:document.querySelector('#text-position').value,protect:document.querySelector('#protect-subject').value,shade:document.querySelector('#shade').value,result:completedResult,projectName:document.querySelector('#project-name').value,revision:activeRevision?{...activeRevision,instruction:document.querySelector('#revision-instruction').value}:null};}
 function scheduleDraft(){if(restoring)return;clearTimeout(saveTimer);document.querySelector('#draft-status').textContent='下書きを保存しています…';saveTimer=setTimeout(()=>{saveQueue=saveQueue.catch(()=>{}).then(()=>saveDraft(validateDraft(captureCurrentDraft()))).then(()=>{document.querySelector('#draft-status').textContent='下書きをこのブラウザに保存しました。リロード後に復元できます。';}).catch(()=>{document.querySelector('#draft-status').textContent='下書きを保存できません。容量やブラウザ設定を確認し、完成PNGをファイルへ保存してください。';});},300);}
@@ -27,23 +34,25 @@ function showCompleted(data,state='received'){
 const canvas=document.querySelector('#preview'),ctx=canvas.getContext('2d'),status=document.querySelector('#editor-status');
 const photos=[null,null],versions=[0,0],settings=[{zoom:1,x:.5,y:.5},{zoom:1,x:.5,y:.5}],cards=[];
 const layout=document.querySelector('#layout'),headline=document.querySelector('#headline'),accent=document.querySelector('#accent');
-const multiPhotos=createMultiPhotoInput({root:document.querySelector('#multi-photo-input'),isBusy:()=>document.querySelector('#clear-draft').disabled,onChange:()=>{activeRevision=null;renderRevision();document.querySelector('#ai-consent').checked=false;scheduleDraft();}});
+const multiPhotos=createMultiPhotoInput({root:document.querySelector('#multi-photo-input'),...(isPublicEditor?{labelText:'追加写真または素材（任意・3枚まで）'}:{}),isBusy:()=>document.querySelector('#clear-draft').disabled,onChange:()=>{activeRevision=null;renderRevision();document.querySelector('#ai-consent').checked=false;scheduleDraft();}});
 function updateHeadlineControls(){
  const manual=document.querySelector('#ai-headline-mode').value==='manual';
  document.querySelector('#manual-headline-control').hidden=!manual;headline.disabled=!manual;
  if(manual)document.querySelector('#ai-advanced-headline').open=true;
  document.querySelector('#headline-mode-description').textContent=manual?'入力した見出しを使います。AI生成では80文字以内で指定してください。':'見出しの入力は不要です。AIが動画タイトルから短い文言を考えます。';
 }
-const designGuide=createEditorDesignGuide({root:document.querySelector('#ai-design-guide'),designControl:document.querySelector('#ai-design'),compositionControl:document.querySelector('#ai-composition'),intentControl:document.querySelector('#ai-visual-intent'),onSelect:()=>scheduleDraft()});
+const designGuide=createEditorDesignGuide({root:document.querySelector('#ai-design-guide'),moodRoot:document.querySelector('#ai-mood-examples'),designControl:document.querySelector('#ai-design'),compositionControl:document.querySelector('#ai-composition'),intentControl:document.querySelector('#ai-visual-intent'),onSelect:()=>scheduleDraft()});
 createEditorReferences({root:document.querySelector('#editor-references'),capture:()=>({title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,visualIntent:document.querySelector('#ai-visual-intent').value,design:document.querySelector('#ai-design').value,composition:document.querySelector('#ai-composition').value,revision:!!activeRevision,sourcePhotoCount:1+multiPhotos.capture().length}),modeControl:document.querySelector('#ai-reference-mode')});
 feedbackMemory=createFeedbackMemory({root:document.querySelector('#generation-feedback'),readHistory:()=>completeGallery.readForFeedback(),context:()=>({title:document.querySelector('#ai-title').value,projectName:document.querySelector('#project-name').value}),onChange:scheduleDraft});
+if(isPublicEditor)feedbackMemory.restore({enabled:false,scope:'project',reviewerId:'r01',excluded:[]});
 validationA=createValidationA({root:document.querySelector('#validation-a'),capture:captureAIInput,download:downloadLocal,onChange:scheduleDraft,isBusy:()=>document.querySelector('#clear-draft').disabled,onFreeze:()=>{feedbackMemory.restore({...feedbackMemory.settings(),enabled:false});document.querySelector('#generation-feedback').disabled=true;document.querySelector('#ai-consent').checked=false;},onRelease:()=>{document.querySelector('#ai-reference-mode').value='required';document.querySelector('#generation-feedback').disabled=false;document.querySelector('#ai-consent').checked=false;}});
 const aiStatus=document.createElement('p');aiStatus.setAttribute('role','status');aiStatus.setAttribute('aria-live','polite');document.querySelector('#ai-complete').after(aiStatus);
 async function checkAIStatus(){
- try{const response=await fetch('/api/v1/health');if(!response.ok)throw new Error();const data=await response.json(),s=data.completeGeneration;
+ try{const response=await editorRequest('/api/v1/health');if(!response.ok)throw new Error();const data=await response.json(),s=data.completeGeneration;
   const control=document.querySelector('#ai-complete'),count=Number(document.querySelector('#ai-generation-count')?.value??1);control.disabled=!s||!s.keyConfigured||!s.enabled||s.busy||s.calls+count>s.maxCalls;
-  control.textContent=s&&s.calls>=s.maxCalls?'生成回数の上限です':`${count===3?'写真から異なる3案を作る':'写真からAIで完成画像1枚を作る'}（有料${count===3?'・3枚分':''}${s?`・残り${Math.max(0,s.maxCalls-s.calls)}回`:''}）`;
+  control.textContent=s&&s.calls>=s.maxCalls?'生成回数の上限です':`${count===3?'3案を生成':'1枚を生成'}（有料${count===3?'・3枚分':''}${s?`・残り${Math.max(0,s.maxCalls-s.calls)}回`:''}）`;
   aiStatus.textContent=!s?'サーバーを更新・再起動する必要があります。':!s.keyConfigured?'APIキーがサーバーで読み込まれていません。':!s.enabled?'サーバーの有料生成が無効です。':s.calls>=s.maxCalls?`生成回数の上限です（${s.calls}/${s.maxCalls}回）。費用と上限設定を確認してください。`:s.busy?'現在、別の画像を生成しています。':s.calls+count>s.maxCalls?'3案には生成枠が3枚分必要です。1案を選ぶか、生成枠を確認してください。':'API接続の設定は準備済みです。写真を選び、送信と課金の確認にチェックして生成してください。';
+ if(s?.accountCredits){control.textContent=s.maxCalls===0?'生成枠は0枚です':control.textContent.replace(/回(?=）$)/,'枚');if(s.maxCalls===0)aiStatus.textContent='使える生成枠は0枚です。アカウントで残り枚数を確認してください。購入機能は準備中です。';}
  }catch{aiStatus.textContent='サーバーに接続できません。起動状態を確認してください。';}
 }
 checkAIStatus();
@@ -73,7 +82,7 @@ function draw(){
  scheduleDraft();
  ctx.fillStyle='#111620';ctx.fillRect(0,0,1280,720);
  const compare=layout.value==='comparison',single=layout.value==='single';
- cards.forEach((card,i)=>{card.hidden=single?i===1:!compare&&i===0;card.querySelector('span').textContent=single?'使う写真':i===0?'左の写真':'右の写真';});
+ cards.forEach((card,i)=>{card.hidden=single?i===1:!compare&&i===0;card.querySelector('span').textContent=single?'メインの写真':i===0?'左の写真':'右の写真';const preview=card.querySelector('.photo-source-preview');if(preview){preview.hidden=!photos[i];if(photos[i]){const previewContext=preview.getContext('2d');if(previewContext){const p=cropPlacement(photos[i].naturalWidth,photos[i].naturalHeight,{x:0,y:0,width:preview.width,height:preview.height},settings[i]);previewContext.clearRect(0,0,preview.width,preview.height);previewContext.drawImage(photos[i],p.x,p.y,p.width,p.height);}}}});
  document.querySelector('#single-controls').hidden=!single;
  const position=document.querySelector('#text-position').value;
  if(single){photo(photos[0],{x:0,y:0,width:1280,height:720},settings[0]);
@@ -95,7 +104,7 @@ function draw(){
  }catch(error){status.textContent=error.message;document.querySelector('#save-editor').disabled=true;}
 }
 photos.forEach((_,index)=>{
- const card=document.createElement('article'),label=document.createElement('label'),name=document.createElement('span'),input=document.createElement('input');name.textContent=index===0?'左の写真':'右の写真';input.type='file';input.accept='image/png,image/jpeg,image/webp';label.append(name,input);card.append(label);cards.push(card);
+ const card=document.createElement('article'),label=document.createElement('label'),name=document.createElement('span'),input=document.createElement('input');name.textContent=index===0?'左の写真':'右の写真';input.type='file';input.accept='image/png,image/jpeg,image/webp';label.append(name,input);const photoPreview=document.createElement('canvas'),adjustments=document.createElement('details'),adjustmentsTitle=document.createElement('summary');photoPreview.className='photo-source-preview';photoPreview.width=640;photoPreview.height=360;photoPreview.hidden=true;photoPreview.setAttribute('role','img');photoPreview.setAttribute('aria-label','選んだ写真の切り取りプレビュー');adjustments.className='photo-adjustments';adjustmentsTitle.textContent='写真の切り取りを調整';adjustments.append(adjustmentsTitle);card.append(label,photoPreview,adjustments);cards.push(card);
  input.addEventListener('change',async()=>{
   suggestionRun++;const version=++versions[index],file=input.files[0];if(!file)return;let url;
   try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20*1024*1024)throw new Error('PNG・JPEG・WebPの20MB以内の写真を選んでください。');url=URL.createObjectURL(file);const image=new Image();image.src=url;await image.decode();if(version!==versions[index])return;if(image.naturalWidth*image.naturalHeight>40000000)throw new Error('4000万画素以内の写真を選んでください。');storedFiles[index]=file;photos[index]=image;activeRevision=null;renderRevision();draw();if(index===0&&layout.value==='single')await autoLayouts();}
@@ -103,7 +112,7 @@ photos.forEach((_,index)=>{
   finally{if(url)URL.revokeObjectURL(url);}
  });
  for(const [key,name,min,max]of [['zoom','拡大',100,200],['x','横の切り取り位置',0,100],['y','縦の切り取り位置',0,100]]){
-  const wrap=document.createElement('label'),range=document.createElement('input');wrap.textContent=name;range.type='range';range.min=min;range.max=max;range.value=settings[index][key]*100;range.addEventListener('input',()=>{suggestionRun++;settings[index][key]=Number(range.value)/100;if(index===0&&activeRevision)delete activeRevision.sourceImageDataUrl;draw();});wrap.append(range);card.append(wrap);
+  const wrap=document.createElement('label'),range=document.createElement('input');wrap.textContent=name;range.type='range';range.min=min;range.max=max;range.value=settings[index][key]*100;range.addEventListener('input',()=>{suggestionRun++;settings[index][key]=Number(range.value)/100;if(index===0&&activeRevision)delete activeRevision.sourceImageDataUrl;draw();});wrap.append(range);adjustments.append(wrap);
  }
  document.querySelector('#photos').append(card);
 });
@@ -243,7 +252,7 @@ async function startThreeVariants(control){
   updateCompletedResultStatus('previous');
   dispatched=true;
   const summary=await runThreeVariants({
-   payload,projectName,gallery:completeGallery,history:attemptHistory,
+   payload,projectName,gallery:completeGallery,history:attemptHistory,galleryName:isPublicEditor?'制作履歴':'比較一覧',fetchImpl:editorRequest,
    root:document.querySelector('#ai-three-results'),
    onResult:result=>{showCompleted(result);scheduleDraft();},
    onStatus:message=>aiStatus.textContent=message
@@ -265,7 +274,7 @@ async function startThreeVariants(control){
 }
 
 async function captureAIInput(){
- if(layout.value!=='single'||!photos[0])throw new Error('「1枚の写真を全面に使う」を選び、「使う写真」から写真を読み込んでください。');
+ if(layout.value!=='single'||!photos[0])throw new Error('「使用素材」から写真を読み込んでください。');
  if(document.querySelector('#ai-reference-mode')?.value==='required')requireVisualIntent(document.querySelector('#ai-visual-intent').value);
  const source=document.createElement('canvas');source.width=1280;source.height=720;const c=source.getContext('2d'),p=cropPlacement(photos[0].naturalWidth,photos[0].naturalHeight,{x:0,y:0,width:1280,height:720},settings[0].zoom,settings[0].x,settings[0].y);c.drawImage(photos[0],p.x,p.y,p.width,p.height);
  const headlineMode=document.querySelector('#ai-headline-mode').value;
@@ -279,7 +288,7 @@ async function captureAIInput(){
 }
 function updateCompletedResultStatus(state, reason=''){
  const notice=document.querySelector('#ai-result-status');if(!completedResult||!notice)return;
- const message={restored:'保存されていた完成画像を表示しています。今回新しく生成した画像ではありません。',previous:'前回の完成画像を表示しています。今回の生成結果ではありません。',working:'生成中です。表示中の画像は前回の完成画像です。',failed:'今回の生成は成功を確認できていません。表示中の画像は前回の完成画像です。',received:'今回APIから受け取った完成画像です。',identical:'今回APIから受け取った画像は、前回の完成画像と同じファイル内容です。',save_error:'今回APIから受け取った完成画像です。比較一覧への保存に失敗したため、PNGをファイルへ保存してください。'}[state];
+ const message={restored:'保存されていた完成画像を表示しています。今回新しく生成した画像ではありません。',previous:'前回の完成画像を表示しています。今回の生成結果ではありません。',working:'生成中です。表示中の画像は前回の完成画像です。',failed:'今回の生成は成功を確認できていません。表示中の画像は前回の完成画像です。',received:'今回APIから受け取った完成画像です。',identical:'今回APIから受け取った画像は、前回の完成画像と同じファイル内容です。',save_error:`今回APIから受け取った完成画像です。${typeof isPublicEditor!=='undefined'&&isPublicEditor?'制作履歴':'比較一覧'}への保存に失敗したため、PNGをファイルへ保存してください。`}[state];
  notice.textContent=`${message} 画像の生成版：${completedResult.generation_version??'不明'}。${reason ? ' 失敗理由は「'+reason+'」です。' : ''}`;
 }
 document.querySelector('#ai-complete').addEventListener('click',async event=>{
@@ -310,10 +319,10 @@ document.querySelector('#ai-complete').addEventListener('click',async event=>{
  const logAttempt=async(status,error=null)=>{if(!attemptId)return;try{await attemptHistory.finish(attemptId,{status,error,elapsedMs:Math.round(performance.now()-started),imageElapsedMs,generationVersion,imageSha256,...(receivedValidationA!==undefined?{validationA:receivedValidationA}:{})});}catch{aiStatus.textContent+=' 生成試行の履歴を更新できませんでした。';}};
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),190000);
  updateCompletedResultStatus('working');
- try{const response=await fetch('/api/v1/complete-thumbnail',{method:'POST',headers:{'Content-Type':'application/json',...validationHeaders},body:JSON.stringify(payload),signal:controller.signal});const data=await response.json();if(!response.ok){const failure=new Error(data.error?.message??'生成に失敗しました。');failure.apiError=true;throw failure;}
+ try{const response=await (typeof editorRequest==='function'?editorRequest:fetch)('/api/v1/complete-thumbnail',{method:'POST',headers:{'Content-Type':'application/json',...validationHeaders},body:JSON.stringify(payload),signal:controller.signal});const data=await response.json();if(!response.ok){const failure=new Error(data.error?.message??'生成に失敗しました。');failure.apiError=true;throw failure;}
   imageElapsedMs=Math.round(performance.now()-started);generationVersion=data.generation_version??null;receivedValidationA=data.validationA;imageSha256=await hashBytes(fromDataUrl(data.imageDataUrl));
   showCompleted(data);scheduleDraft();
-  try{await completeGallery.remember(payload,data,{elapsedMs:imageElapsedMs,...(validationHeaders['X-Validation-A-Case']?{expectedValidationACase:validationHeaders['X-Validation-A-Case']} :{}),...(attemptId?{id:attemptId}:{}),projectName:selectedProject});aiStatus.textContent='完成画像を比較一覧に保存しました。小さい表示で文字・主役・構図を見比べてください。';await logAttempt('success');}
+  try{await completeGallery.remember(payload,data,{elapsedMs:imageElapsedMs,...(validationHeaders['X-Validation-A-Case']?{expectedValidationACase:validationHeaders['X-Validation-A-Case']} :{}),...(attemptId?{id:attemptId}:{}),projectName:selectedProject});aiStatus.textContent=typeof isPublicEditor!=='undefined'&&isPublicEditor?'完成画像を制作履歴に保存しました。PNGを保存してご利用ください。':'完成画像を比較一覧に保存しました。小さい表示で文字・主役・構図を見比べてください。';await logAttempt('success');}
   catch(error){updateCompletedResultStatus('save_error');aiStatus.textContent=`完成画像は生成できましたが、比較保存に失敗しました：${error.message} 表示中の完成PNGをファイルに保存してください。`;await logAttempt('save_error',error.message);}
  }catch(error){
   const reason=error.name==='AbortError'?'待機期限を超えました。課金済みの可能性があります。利用履歴を確認してください。':error.message;
@@ -364,8 +373,9 @@ async function prepareRevision({group,image,instruction}){
  document.querySelector('#editor-workspace').disabled=true;try{if(completedResult)await completeGallery.rememberLegacy(completedResult);await applyImportedDraft(next);document.querySelector('#revision-tools').scrollIntoView({block:'center'});}finally{document.querySelector('#editor-workspace').disabled=false;}
 }
 document.querySelector('#cancel-revision').addEventListener('click',()=>{activeRevision=null;renderRevision();scheduleDraft();});
-const attemptHistory=createAttemptHistory({root:document.querySelector('#attempt-history'),download:downloadLocal});
+const attemptHistory=createAttemptHistory({root:document.querySelector('#attempt-history'),...(accountState.enabled?{storage:createAccountAttemptStorage()}:{}),download:downloadLocal});
 const exportAttempts=document.createElement('button');exportAttempts.type='button';exportAttempts.textContent='生成エラー確認用の履歴を保存（無料）';
+exportAttempts.id='export-generation-attempts';
 document.querySelector('#ai-complete').after(exportAttempts);
 exportAttempts.addEventListener('click',async()=>{
  if(exportAttempts.disabled)return;exportAttempts.disabled=true;

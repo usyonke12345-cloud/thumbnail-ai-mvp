@@ -97,7 +97,7 @@ test('single-photo and four-photo edit requests differ in photographic treatment
   const seen=[];
   const provider=createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'synthetic',OPENAI_IMAGE_ENABLED:'true',OPENAI_MAX_CALLS:'3'},fetchImpl:async(url,{body})=>{
    assert.equal(url,'https://api.openai.com/v1/images/edits');assert.equal(body.getAll('image[]').length,count);
-   assert.equal(body.get('n'),'1');assert.equal(body.get('quality'),'medium');assert.equal(body.get('size'),'1536x864');
+   assert.equal(body.get('n'),'1');assert.equal(body.get('quality'),'medium');assert.equal(body.get('size'),'1536x864');assert.equal(body.get('model'),'gpt-image-2.6-sunburst');
    seen.push(body.get('prompt').split('BATCH ART DIRECTION: ')[1]);
    return Response.json({data:[{b64_json:png(1536,864,[20,40,80,255]).toString('base64')}]});
   }});
@@ -108,7 +108,7 @@ test('single-photo and four-photo edit requests differ in photographic treatment
   assert.match(seen[2],/^message\./);assert.match(seen[2],/tighter whole-photo crop/);assert.match(seen[2],/bold upright/);assert.match(seen[2],/accent band/);
   assert.ok(seen.every(prompt=>prompt.includes('minimal-processing request')&&prompt.includes('not permission to add people')));
   const single=await generateComplete(value,{generate:async()=>image(0)});
-  assert.equal(single.generation_version,count===1?'ai-complete-0.10.2':'ai-complete-0.13.0');
+  assert.equal(single.generation_version,count===1?'ai-complete-0.16.0':'ai-complete-0.16.2');
   assert.doesNotMatch(completePrompt(validateComplete(value)),/BATCH ART DIRECTION/);
  }
 });
@@ -141,7 +141,7 @@ test('the real paid button dispatches the three-image flow only after consent an
   '#ai-title':{value:'人工タイトル'},'#project-name':{value:''},'#ai-generation-count':{value:'3'}
  };
  const scope={document:{querySelector:key=>nodes[key]},layout:{value:'single'},photos:[{}],headline:{value:''},aiStatus:{textContent:''},startThreeVariants:async()=>calls++};
- runInNewContext(source.slice(start,end),scope);
+ scope.editorRequest=scope.fetch;runInNewContext(source.slice(start,end),scope);
  await handler({currentTarget:nodes['#ai-complete']});assert.equal(calls,0);
  nodes['#ai-consent'].checked=true;await handler({currentTarget:nodes['#ai-complete']});assert.equal(calls,1);
 });
@@ -152,7 +152,7 @@ test('health refresh keeps the three-image label and explains insufficient batch
  const control={},count={value:'3'},aiStatus={};
  let calls=2;
  const scope={document:{querySelector:key=>key==='#ai-complete'?control:count},aiStatus,fetch:async()=>({ok:true,json:async()=>({completeGeneration:{enabled:true,keyConfigured:true,busy:false,calls,maxCalls:15}})})};
- runInNewContext(source.slice(start,end),scope);
+ scope.editorRequest=scope.fetch;runInNewContext(source.slice(start,end),scope);
  await scope.checkAIStatus();assert.equal(control.disabled,false);assert.match(control.textContent,/3案.*3枚分.*残り13回/);
  calls=13;await scope.checkAIStatus();assert.equal(control.disabled,true);assert.match(aiStatus.textContent,/3枚分必要/);
  count.value='1';await scope.checkAIStatus();assert.equal(control.disabled,false);assert.match(control.textContent,/1枚.*残り2回/);

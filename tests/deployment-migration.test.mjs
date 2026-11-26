@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,rm,readFile,writeFile,stat} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve,dirname,basename} from 'node:path';
+import {once} from 'node:events';
+import {request as httpRequest} from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {runtimePaths} from '../backend/runtime-paths.mjs';
+import {deploymentConfiguration,inspectDeployment,startDeployment} from '../backend/deployment.mjs';
+import {createAccountStore} from '../backend/accounts/store.mjs';
+import {readGoogleConfiguration} from '../backend/accounts/google-config.mjs';
+import {readStripeTestConfiguration} from '../backend/billing/config.mjs';
+import {backupAccounts,restoreAccounts} from '../scripts/account-backup.mjs';
+import {png,dataUrl} from './helpers/complete-png.mjs';
+const envFor=root=>({THUMBNAIL_DEPLOY_PROFILE:'preview',THUMBNAIL_ACCOUNTS_ENABLED:'true',THUMBNAIL_ALLOW_LOCAL_DEV:'false',THUMBNAIL_ACCOUNT_ORIGIN:'https://app.example.test',THUMBNAIL_DATA_DIR:root,GOOGLE_OAUTH_CLIENT_ID:'123456789-synthetic.apps.googleusercontent.com',GOOGLE_OAUTH_CLIENT_SECRET:'synthetic-secret-not-real',STRIPE_TEST_SECRET_KEY:'sk_test_SYNTHETICneverReal',STRIPE_TEST_WEBHOOK_SECRET:'whsec_SYNTHETIConly'});
+async function directory(){return mkdtemp(join(tmpdir(),'samune-migration-test-'));}
+async function cleanup(root){assert.equal(dirname(resolve(root)),resolve(tmpdir()));assert.ok(basename(root).startsWith('samune-migration-test-'));await rm(root,{recursive:true,force:true});}
+
+async function listenForPreview(app,host){
+ app.server.listen(0,'127.0.0.1');
+ await once(app.server,'listening');
+ const origin='http://127.0.0.1:'+app.server.address().port;
+ return (path,options={})=>new Promise((resolve,reject)=>{
+  const req=httpRequest(origin+path,{method:options.method??'GET',headers:{Host:host,...options.headers}},res=>{
+   const chunks=[];
+   res.on('data',chunk=>chunks.push(chunk));
+   res.on('end',()=>resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers:res.headers})));
+  });
+  req.on('error',reject);
+  req.end(options.body);
+ });
+}
+
+test('private data paths can move together and invalid relative paths are rejected without changing local defaults',async()=>{
+ const root=await directory();try{assert.match(runtimePaths({}).accountDatabase,/[\\/]data[\\/]private[\\/]accounts[\\/]app.sqlite$/);const moved=runtimePaths({THUMBNAIL_DATA_DIR:root});assert.equal(moved.accountDatabase,join(root,'accounts','app.sqlite'));assert.equal(moved.stripeTest,join(root,'auth','stripe-test.json'));assert.equal(moved.googleCredentials,join(root,'auth','google-oauth-client.json'));assert.ok(moved.references.href.endsWith('/recent-thumbnail-library/'));
+ for(const value of ['', 'relative/private'])assert.throws(()=>runtimePaths({THUMBNAIL_DATA_DIR:value}),/absolute/);
+ const auth=join(root,'auth');await mkdir(auth);await writeFile(moved.stripeTest,JSON.stringify({secretKey:'sk_test_SYNTHETICfromFile'}));assert.equal((await readStripeTestConfiguration({env:{THUMBNAIL_DATA_DIR:root}})).secretKey,'sk_test_SYNTHETICfromFile');await writeFile(moved.googleCredentials,JSON.stringify({web:{client_id:'123456789-synthetic.apps.googleusercontent.com',client_secret:'synthetic-google-secret',redirect_uris:['https://app.example.test/api/v1/account/google/callback']}}));assert.equal((await readGoogleConfiguration({origin:'https://app.example.test',env:{THUMBNAIL_DATA_DIR:root}})).redirectUri,'https://app.example.test/api/v1/account/google/callback');
+ }finally{await cleanup(root);}
+});
+
+test('deployment checks refuse anonymous mode, development access, invalid origins, missing durable storage and paid activation',async()=>{
+ const root=await directory();try{const valid=envFor(root);for(const patch of [{THUMBNAIL_DEPLOY_PROFILE:'production'},{THUMBNAIL_ACCOUNTS_ENABLED:'false'},{THUMBNAIL_ALLOW_LOCAL_DEV:'true'},{THUMBNAIL_ACCOUNT_ORIGIN:'http://app.example.test'},{THUMBNAIL_ACCOUNT_ORIGIN:'https://app.example.test/path'},{THUMBNAIL_DATA_DIR:''},{THUMBNAIL_DATA_DIR:'relative'},{OPENAI_IMAGE_ENABLED:'true'},{GENERATION_PROVIDER:'openai'},{PORT:'0'}])assert.throws(()=>deploymentConfiguration({...valid,...patch}));
+ for(const patch of [{GOOGLE_OAUTH_CLIENT_SECRET:''},{STRIPE_TEST_SECRET_KEY:'sk_live_SYNTHETIC'},{STRIPE_TEST_WEBHOOK_SECRET:''}])await assert.rejects(()=>inspectDeployment({env:{...valid,...patch}}));
+ const checked=await inspectDeployment({env:valid});assert.equal(checked.livePaymentsEnabled,false);assert.equal(checked.paidGenerationEnabled,false);assert.equal(checked.host,'0.0.0.0');assert.equal(checked.paths.root,root);
+ }finally{await cleanup(root);}
+});
+
+test('the deployment launcher uses isolated durable storage, closes development routes, sets Secure cookies and blocks paid generation',async()=>{
+ const root=await directory();let app;try{app=await startDeployment({env:envFor(root),listen:false});const request=await listenForPreview(app,'app.example.test');
+ assert.equal((await request('/editor')).status,302);for(const path of ['/editor-dev','/review','/references','/data/private/accounts/app.sqlite','/.env'])assert.equal((await request(path)).status,404);
+ const signup=await request('/api/v1/account/register',{method:'POST',headers:{Origin:'https://app.example.test','Content-Type':'application/json'},body:JSON.stringify({email:'deploy-owner@example.test',password:'Synthetic deployment password 123!'})});assert.equal(signup.status,201);assert.match(signup.headers.get('set-cookie'),/__Host-samune_session=.*Secure/);const state=await signup.json(),cookie=signup.headers.get('set-cookie').split(';')[0];app.accounts.store.grant(state.user.id,1,'synthetic-preview-only');
+ const generated=await request('/api/v1/complete-thumbnail',{method:'POST',headers:{Origin:'https://app.example.test','Content-Type':'application/json',Cookie:cookie,'X-CSRF-Token':state.csrfToken,'X-Account-ID':state.user.id,'Idempotency-Key':randomUUID()},body:JSON.stringify({title:'Synthetic deployment',headlineMode:'auto',headline:null,referenceMode:'off',imageDataUrl:dataUrl(png(1280,720)),consent:true})});assert.equal(generated.status,503);assert.equal((await generated.json()).error.code,'PAID_GENERATION_DISABLED');assert.equal(app.accounts.store.balance(state.user.id).available,1);assert.equal(app.accounts.store.history(state.user.id).images.length,0);assert.ok((await stat(join(root,'accounts','app.sqlite'))).isFile());
+ }finally{if(app)await app.close();await cleanup(root);}
+});
+
+test('the Render URL boots without provider keys and checkout waits for the public signing secret',async()=>{
+ const root=await directory();
+ let app;
+ try{
+  const origin='https://samune-preview.onrender.com';
+  const env={...envFor(root),RENDER:'true',RENDER_EXTERNAL_URL:origin};
+  for(const name of ['THUMBNAIL_ACCOUNT_ORIGIN','GOOGLE_OAUTH_CLIENT_ID','GOOGLE_OAUTH_CLIENT_SECRET','STRIPE_TEST_SECRET_KEY','STRIPE_TEST_WEBHOOK_SECRET'])delete env[name];
+  assert.equal(deploymentConfiguration({...env,THUMBNAIL_ACCOUNT_ORIGIN:'https://app.example.test'}).origin,'https://app.example.test');
+  assert.throws(()=>deploymentConfiguration({...env,RENDER:'false'}),/HTTPS origin/);
+  app=await startDeployment({env,listen:false});
+  assert.equal(app.config.origin,origin);
+  assert.equal(app.config.googleReady,false);
+  assert.equal(app.config.stripeTestReady,false);
+  const request=await listenForPreview(app,new URL(origin).host);
+  assert.equal((await request('/')).status,200);
+  assert.equal((await request('/api/v1/health')).status,200);
+  assert.equal((await (await request('/api/v1/account/google/status')).json()).enabled,false);
+  const signup=await request('/api/v1/account/register',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:'preview-owner@example.test',password:'Synthetic preview password 102!'})});
+  assert.equal(signup.status,201);
+  const cookie=signup.headers.get('set-cookie').split(';')[0];
+  const billing=async()=> (await request('/api/v1/account/billing/status',{headers:{Cookie:cookie}})).json();
+  env.STRIPE_TEST_SECRET_KEY='sk_test_SYNTHETICneverReal';
+  assert.equal((await billing()).configured,false);
+  env.STRIPE_TEST_WEBHOOK_SECRET='whsec_SYNTHETIConly';
+  const status=await billing();
+  assert.equal(status.configured,true);
+  assert.equal(status.webhookConfigured,true);
+  assert.equal(status.livePaymentsEnabled,false);
+ }finally{
+  if(app)await app.close();
+  await cleanup(root);
+ }
+});
+
+test('a live WAL database backup restores accounts, Google identity, saved PNG and both ledgers without overwriting an existing destination',async()=>{
+ const root=await directory(),source=join(root,'original.sqlite'),backup=join(root,'backup'),restored=join(root,'restored');let store;
+ try{store=createAccountStore({filename:source});const user=store.resolveGoogleIdentity({subject:'synthetic-google-subject',email:'snapshot@example.test'});store.grant(user.id,3,'synthetic-source');const input={title:'Synthetic saved image'},job=store.begin(user.id,randomUUID(),input,1).job;store.complete(job,input.title,{apiVersion:'1',mode:'ai_complete',imageDataUrl:dataUrl(png(1536,864)),width:1536,height:864,generation_version:'ai-complete-0.16.0',limitations:[]});const order=store.billing.begin(user.id,randomUUID());store.billing.attach(order.id,'cs_test_BACKUP','https://checkout.stripe.com/c/pay/cs_test_BACKUP');store.billing.settle(order.id,{sessionId:'cs_test_BACKUP',paymentIntentId:'pi_BACKUP',paid:true});
+ const before={credits:store.balance(user.id),test:store.billing.balance(user.id),history:store.history(user.id),ledger:store.billing.ledger(user.id)};const result=await backupAccounts({database:source,destination:backup});assert.equal(result.integrityVerified,true);assert.equal(result.credentialsIncluded,false);assert.deepEqual(store.balance(user.id),before.credits);await assert.rejects(()=>backupAccounts({database:source,destination:backup}),error=>error.code==='EEXIST');
+ const restoredResult=await restoreAccounts({source:backup,destination:restored});assert.equal(restoredResult.restored,true);const migrated=createAccountStore({filename:runtimePaths({THUMBNAIL_DATA_DIR:restored}).accountDatabase});try{assert.deepEqual(migrated.balance(user.id),before.credits);assert.deepEqual(migrated.billing.balance(user.id),before.test);assert.deepEqual(migrated.history(user.id),before.history);assert.deepEqual(migrated.billing.ledger(user.id),before.ledger);assert.equal(migrated.googleIdentity(user.id).email,'snapshot@example.test');}finally{migrated.close();}
+ await assert.rejects(()=>restoreAccounts({source:backup,destination:restored}),error=>error.code==='EEXIST');const bytes=await readFile(join(backup,'accounts.sqlite'));bytes[50]^=1;await writeFile(join(backup,'accounts.sqlite'),bytes);await assert.rejects(()=>restoreAccounts({source:backup,destination:join(root,'bad-restore')}),/hash mismatch/);await assert.rejects(()=>stat(join(root,'bad-restore')),error=>error.code==='ENOENT');
+ }finally{store?.close();await cleanup(root);}
+});
+
+test('container packaging copies only runtime source and excludes credentials, private state and development work',async()=>{
+ const docker=await readFile(new URL('../Dockerfile',import.meta.url),'utf8'),ignore=await readFile(new URL('../.dockerignore',import.meta.url),'utf8');assert.match(docker,/USER node/);assert.match(docker,/node:26-bookworm-slim/);assert.ok(!/COPY\s+\.\s+/.test(docker));assert.ok(!/COPY\s+(?:\.env|data|work)/.test(docker));assert.ok(ignore.startsWith('**\n'));assert.ok(!ignore.includes('!data/'));assert.ok(!ignore.includes('!.env'));assert.ok(!ignore.includes('!work/'));
+});

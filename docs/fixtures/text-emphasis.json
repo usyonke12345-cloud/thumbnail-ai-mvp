@@ -1,6 +1,6 @@
 {
   "source": "synthetic",
-  "generationVersion": "ai-complete-0.14.0",
+  "generationVersion": "ai-complete-0.16.3",
   "observation": {
     "version": "thumbnail-text-emphasis-1.0.0",
     "mode": "selective",

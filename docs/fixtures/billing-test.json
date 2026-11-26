@@ -1,0 +1,79 @@
+{
+  "source": "synthetic",
+  "description": "No real payment, key, customer or image. Test credits never fund real generation.",
+  "status": {
+    "version": "credit-pack-test-2026-11-24",
+    "mode": "test",
+    "livePaymentsEnabled": false,
+    "packs": [
+      {
+        "id": "test-10",
+        "credits": 10,
+        "amount": 1000,
+        "currency": "jpy",
+        "name": "サムネ工房 10枚分（テスト用）",
+        "testOnly": true
+      }
+    ],
+    "note": "テスト専用。正式価格は未定。",
+    "configured": false,
+    "webhookConfigured": false,
+    "testCredits": {
+      "available": 0,
+      "granted": 0,
+      "revoked": 0
+    }
+  },
+  "purchase": {
+    "packId": "test-10",
+    "testConsent": true
+  },
+  "history": {
+    "orders": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "packId": "test-10",
+        "credits": 10,
+        "amount": 1000,
+        "currency": "jpy",
+        "mode": "test",
+        "status": "open",
+        "createdAt": "2026-11-24T00:00:00.000Z",
+        "updatedAt": "2026-11-24T00:00:00.000Z",
+        "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_SYNTHETIC",
+        "retryKey": null
+      }
+    ],
+    "testCredits": {
+      "available": 0,
+      "granted": 0,
+      "revoked": 0
+    }
+  },
+  "confirmation": {
+    "order": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "packId": "test-10",
+      "credits": 10,
+      "amount": 1000,
+      "currency": "jpy",
+      "mode": "test",
+      "status": "paid",
+      "createdAt": "2026-11-24T00:00:00.000Z",
+      "updatedAt": "2026-11-24T00:00:00.000Z",
+      "checkoutUrl": null,
+      "retryKey": null
+    },
+    "testCredits": {
+      "available": 10,
+      "granted": 10,
+      "revoked": 0
+    }
+  },
+  "realGenerationCredits": {
+    "available": 0,
+    "held": 0,
+    "used": 0,
+    "granted": 0
+  }
+}

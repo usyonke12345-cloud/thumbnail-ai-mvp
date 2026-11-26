@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: samune-kobo-preview
+    runtime: node
+    region: singapore
+    plan: starter
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    startCommand: npm run start:preview
+    healthCheckPath: /api/v1/health
+    disk:
+      name: samune-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: ">=26 <27"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: THUMBNAIL_DEPLOY_PROFILE
+        value: preview
+      - key: THUMBNAIL_ACCOUNTS_ENABLED
+        value: "true"
+      - key: THUMBNAIL_ALLOW_LOCAL_DEV
+        value: "false"
+      - key: THUMBNAIL_DATA_DIR
+        value: /var/data
+      - key: GENERATION_PROVIDER
+        value: mock
+      - key: OPENAI_IMAGE_ENABLED
+        value: "false"

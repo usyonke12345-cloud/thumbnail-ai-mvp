@@ -1,7 +1,7 @@
 // Requested art directions, not observed output styles or quality judgements.
 export const BATCH_ART_DIRECTIONS=Object.freeze([
  Object.freeze({
-  id:'natural',label:'写真を生かす自然な案',design:'photo_focus',generationVersion:'ai-complete-0.15.0-natural',
+  id:'natural',label:'写真を生かす自然な案',design:'photo_focus',generationVersion:'ai-complete-0.16.0-natural',
   rhythm:'Use a compact headline group with relaxed spacing and a gentle size contrast. Keep graphic treatment minimal within the explicit design.',
   photography:'Use an environmental, wider photographic view: keep the scene and its context dominant. For multiple sources, make the main scene large and integrate the other photographs as unobtrusive supporting scene crops. Avoid equally sized tiles.',
   typography:'Use clean upright humanist Gothic/sans-serif with open counters and medium weight. Use a compact but clearly readable headline with generous breathing room, without a heavy outline.',
@@ -9,7 +9,7 @@ export const BATCH_ART_DIRECTIONS=Object.freeze([
   headline:'For auto wording, use a short, concrete scene-led phrase that still retains the distinctive supported person, place, result or action. Avoid a vague mood word as the whole message.'
  }),
  Object.freeze({
-  id:'editorial',label:'余白を生かす上品な案',design:'editorial',generationVersion:'ai-complete-0.15.0-editorial',
+  id:'editorial',label:'余白を生かす上品な案',design:'editorial',generationVersion:'ai-complete-0.16.0-editorial',
   rhythm:'Use deliberate whitespace and measured gaps between the main phrase and supporting words. Favor a composed, refined reading rhythm within the explicit design.',
   photography:'Treat the original photograph as an editorial image with intentional whitespace and an off-white graphic margin, not an invented scene. For multiple sources, use an asymmetric large image and smaller supporting images with quiet spacing rather than a full-bleed equal-panel collage.',
   typography:'Use sturdy upright serif/Mincho letterforms with visible serifs and a regular or semibold weight. Create a deliberate line break and a refined hierarchy with generous spacing. Keep it legible at thumbnail size.',
@@ -17,7 +17,7 @@ export const BATCH_ART_DIRECTIONS=Object.freeze([
   headline:'For auto wording, frame the supported subject as a concise editorial story title. Preserve important names and numbers; do not invent a new story to sound sophisticated.'
  }),
  Object.freeze({
-  id:'message',label:'見どころが伝わる明快な案',design:'impact',generationVersion:'ai-complete-0.15.0-message',
+  id:'message',label:'見どころが伝わる明快な案',design:'impact',generationVersion:'ai-complete-0.16.0-message',
   rhythm:'Use a tight headline group with a stronger main/supporting size contrast and a crisp restrained accent on the key phrase, within explicit color and style choices.',
   photography:'Choose a visibly tighter whole-photo crop around a useful focal subject or source object, preserving its real appearance and enough context. For multiple sources, create a strong large/small visual hierarchy with useful supporting details rather than repeating an equal-panel collage. Do not duplicate a person.',
   typography:'Use bold upright typeset Gothic/sans-serif with clear large/small hierarchy and tight, readable grouping. Make the distinctive supported subject, number, result or action the visual anchor. Avoid brush, comic and extruded lettering.',

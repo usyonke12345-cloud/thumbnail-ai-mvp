@@ -1,6 +1,6 @@
 import {hashBytes,fromDataUrl} from './local-archive.js';
 
-export async function runThreeVariants({payload,projectName,gallery,history,root,onResult,onStatus,document=globalThis.document,fetchImpl=globalThis.fetch}){
+export async function runThreeVariants({payload,projectName,gallery,history,root,onResult,onStatus,galleryName='比較一覧',document=globalThis.document,fetchImpl=globalThis.fetch}){
  const ids=[];
  const finished=new Set();
  const started=performance.now();
@@ -60,14 +60,14 @@ export async function runThreeVariants({payload,projectName,gallery,history,root
     onResult(result);
     await gallery.remember({...payload,...item.settings},result,{id:ids[index],elapsedMs:imageElapsedMs,projectName});
     await finish(index,'success',metadata);
-    card.append(element('p','比較一覧へ保存しました。'));
+    card.append(element('p',galleryName+'へ保存しました。'));
    }catch(error){
     saveErrors++;
-    card.append(element('p','比較一覧への保存を確認できませんでした。上のリンクからPNGを保存してください。'+error.message));
+    card.append(element('p',galleryName+'への保存を確認できませんでした。上のリンクからPNGを保存してください。'+error.message));
     await finish(index,'save_error',{...metadata,error:error.message});
    }
   }
-  onStatus(`3案中${successes}案の画像を取得しました。比較保存の未確認は${saveErrors}案です。`);
+  onStatus(`3案中${successes}案の画像を取得しました。${galleryName==='比較一覧'?'比較保存':'履歴保存'}の未確認は${saveErrors}案です。`);
   return {successes,saveErrors,errors};
  }catch(error){
   const message=error.name==='AbortError'?'3案の応答を待つ期限を超えました。生成・課金の状況は未確認です。':error.message;

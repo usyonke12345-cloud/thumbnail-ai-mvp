@@ -16,7 +16,7 @@ test('one background call has bounded parameters and no key in payload',async()=
  let called=0;
  const generate=createOpenAIBackgroundProvider({env,fetchImpl:async(url,options)=>{
    called++;assert.equal(url,'https://api.openai.com/v1/images/generations');assert.equal(options.headers.Authorization,`Bearer ${env.OPENAI_API_KEY}`);
-   const body=JSON.parse(options.body);assert.equal(body.n,1);assert.equal(body.quality,'low');assert.equal(body.size,'1536x1024');assert.equal(body.output_format,'png');assert.equal(body.model,'gpt-image-2.5-flare');assert.ok(!options.body.includes(env.OPENAI_API_KEY));return validResponse();
+   const body=JSON.parse(options.body);assert.equal(body.n,1);assert.equal(body.quality,'low');assert.equal(body.size,'1536x1024');assert.equal(body.output_format,'png');assert.equal(body.model,'gpt-image-2.6-sunburst');assert.ok(!options.body.includes(env.OPENAI_API_KEY));return validResponse();
  }});
  assert.match(await generate({title:'AI入門',genre:'education'}),/^data:image\/png;base64,/);assert.equal(called,1);
 });

@@ -27,7 +27,7 @@ test('reference-guided generation sends the exact photograph once, keeps cost se
  let calls=0;
  const provider=createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'synthetic-test-key',OPENAI_IMAGE_ENABLED:'true'},fetchImpl:async(url,{body})=>{
   calls++;assert.match(url,/images\/edits$/);assert.equal(body.getAll('image[]').length,1);assert.deepEqual(Buffer.from(await body.get('image[]').arrayBuffer()),photo);
-  for(const [key,value]of Object.entries({model:'gpt-image-2.5-flare',quality:'medium',size:'1536x864',n:'1',output_format:'png'}))assert.equal(body.get(key),value);
+  for(const [key,value]of Object.entries({model:'gpt-image-2.6-sunburst',quality:'medium',size:'1536x864',n:'1',output_format:'png'}))assert.equal(body.get(key),value);
   assert.equal(body.get('prompt'),completePrompt(validateComplete(input)));
   return new Response(JSON.stringify({data:[{b64_json:finished.toString('base64')}]}));
  }});

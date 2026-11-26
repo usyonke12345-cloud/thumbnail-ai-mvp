@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Thumbnail AI MVP",
-    "version": "0.3.13",
-    "description": "Local SVG layout heuristics, opt-in paid complete PNG generation, and local PNG diagnostics. Complete PNG diagnostics are not a quality or CTR score."
+    "version": "0.3.16",
+    "description": "Local SVG layout heuristics, opt-in paid complete PNG generation, and local PNG diagnostics. Complete PNG diagnostics are not a quality or CTR score. Optional account mode provides cookie sessions, owner-scoped production images, persistent credits and idempotent generation. Local development mode preserves previous APIs. Test-only Stripe Checkout uses an isolated test wallet; live payments and real credit purchase are not enabled."
   },
   "servers": [
     {
@@ -573,6 +573,9 @@
                         "pattern": "^[a-f0-9]{64}$"
                       },
                       "description": "Present only for multiple source photographs. SHA-256 of the main and additional PNG bytes in exact upload order. This records input identity, not output preservation."
+                    },
+                    "accountGeneration": {
+                      "$ref": "#/components/schemas/AccountGeneration"
                     }
                   },
                   "allOf": [
@@ -583,7 +586,10 @@
                         ],
                         "properties": {
                           "generation_version": {
-                            "const": "ai-complete-0.11.0"
+                            "enum": [
+                              "ai-complete-0.11.0",
+                              "ai-complete-0.16.1"
+                            ]
                           }
                         }
                       },
@@ -603,7 +609,8 @@
                             "enum": [
                               "ai-complete-0.12.0",
                               "ai-complete-0.12.1",
-                              "ai-complete-0.14.0"
+                              "ai-complete-0.14.0",
+                              "ai-complete-0.16.3"
                             ]
                           }
                         }
@@ -630,7 +637,10 @@
                         ],
                         "properties": {
                           "generation_version": {
-                            "const": "ai-complete-0.13.0"
+                            "enum": [
+                              "ai-complete-0.13.0",
+                              "ai-complete-0.16.2"
+                            ]
                           }
                         }
                       },
@@ -654,8 +664,55 @@
           "400": {
             "description": "Invalid input or missing consent"
           },
+          "401": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "VALIDATION_A_MISMATCH: 固定入力または実行版の不一致。生成しない。"
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "413": {
             "description": "Input too large"
@@ -683,6 +740,36 @@
               "pattern": "^validation-a-[a-f0-9]{64}$"
             },
             "description": "A検証の固定ID。入力・実行コード・モデル設定を照合し、不一致やfeedback/revisionは有料呼び出し前に拒否する。"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required when account mode is enabled."
+          },
+          {
+            "name": "X-Account-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Pins the page to its originally authenticated account; never establishes identity."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 120,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "description": "Required in account mode. Same owner/key/input replays the saved outcome without another provider call."
           }
         ]
       }
@@ -1276,7 +1363,7 @@
     "/api/v1/complete-thumbnail-batch": {
       "post": {
         "summary": "Opt-in paid complete thumbnail from one to four photographs",
-        "description": "Create exactly three independent complete PNG variants concurrently, reserving three manual image attempts atomically. JSON at most 36MiB. The same source photos, title, atmosphere, manual wording and feedback are preserved. Automatic concepts vary photographic crop/arrangement, letterforms, graphic palette, spacing and auto-headline approach: natural, editorial and message-led. Explicit manual design/placement and revision scope take priority. Successful generation_version values ai-complete-0.15.0-natural, ai-complete-0.15.0-editorial and ai-complete-0.15.0-message record the requested concepts, not measured output styles. One-image generation retains its existing version. Returns successes and failures individually with no retry. X-Validation-A-Case is rejected before provider dispatch. Response structure is unchanged.",
+        "description": "Create exactly three independent complete PNG variants concurrently, reserving three manual image attempts atomically. JSON at most 36MiB. The same source photos, title, atmosphere, manual wording and feedback are preserved. Automatic concepts vary photographic crop/arrangement, letterforms, graphic palette, spacing and auto-headline approach: natural, editorial and message-led. Explicit manual design/placement and revision scope take priority. Successful generation_version values ai-complete-0.16.0-natural, ai-complete-0.16.0-editorial and ai-complete-0.16.0-message record the requested concepts, not measured output styles. One-image generation records ai-complete-0.16.0 (single), 0.16.1 (two/three photos), 0.16.2 (four photos) or 0.16.3 (required references). All complete generation uses gpt-image-2.6-sunburst at medium quality, 1536x864 PNG. Older saved results retain their versions. Returns successes and failures individually with no retry. X-Validation-A-Case is rejected before provider dispatch. Response structure is unchanged.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1301,8 +1388,55 @@
           "400": {
             "description": "Invalid input or missing consent"
           },
+          "401": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "VALIDATION_A_MISMATCH: 固定入力または実行版の不一致。生成しない。"
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Account authorization, credits or request state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "413": {
             "description": "Input too large"
@@ -1320,7 +1454,1264 @@
             "description": "Provider deadline exceeded"
           }
         },
-        "operationId": "completeThumbnailBatch"
+        "operationId": "completeThumbnailBatch",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required when account mode is enabled."
+          },
+          {
+            "name": "X-Account-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Pins the page to its originally authenticated account; never establishes identity."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 120,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "description": "Required in account mode. Same owner/key/input replays the saved outcome without another provider call."
+          }
+        ]
+      }
+    },
+    "/api/v1/account/register": {
+      "post": {
+        "operationId": "accountregister",
+        "description": "Create an account with zero credits. Email is a login identifier; email ownership verification and recovery are not implemented.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 15,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid account input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Registration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/login": {
+      "post": {
+        "operationId": "accountlogin",
+        "description": "Authenticate; rotates the opaque session cookie.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid account input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Registration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/session": {
+      "get": {
+        "operationId": "accountSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSession"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/logout": {
+      "post": {
+        "operationId": "accountLogout",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or origin mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/productions": {
+      "get": {
+        "operationId": "accountProductions",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/productions/{id}/image": {
+      "get": {
+        "operationId": "accountProductionPng",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-only PNG; no-store",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/productions/{id}": {
+      "delete": {
+        "operationId": "deleteAccountProduction",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or origin mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/google/status": {
+      "get": {
+        "operationId": "googleLoginStatus",
+        "description": "Configuration availability and the current user linkage only. No client secret, Google subject, ID/access/refresh token or authorization code is exposed.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleLoginStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Accounts not enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/google/start": {
+      "post": {
+        "operationId": "googleLoginStart",
+        "description": "Create a five-minute one-use browser-bound state, nonce and PKCE challenge. Scope is openid email only. No offline access. HttpOnly Lax flow cookie is separate from the Strict application session.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for link mode."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleLoginStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "authorizationUrl"
+                  ],
+                  "properties": {
+                    "authorizationUrl": {
+                      "type": "string",
+                      "pattern": "^https://accounts\\.google\\.com/o/oauth2/v2/auth\\?"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Current password required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin/CSRF mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already linked or signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Google not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/google/callback": {
+      "get": {
+        "operationId": "googleLoginCallback",
+        "description": "Authorization-code callback. Browser cookie, state, nonce, PKCE and Google signature/audience/issuer/time are verified. Failures redirect with fixed labels only. Existing emails require explicit authenticated linking.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Local account-page outcome; no raw provider errors or credentials in the location.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/account\\?google=(signed_in|linked|cancelled|expired|existing|conflict|failed|unavailable)$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/billing/status": {
+      "get": {
+        "operationId": "billingTestStatus",
+        "description": "Test-only catalog and the authenticated owner test wallet. Configuration availability never exposes keys. Live payments are disabled. Test credits cannot pay for real image generation.",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTestStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fixed test purchase or signed notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or CSRF mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not enabled or owner order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account changed, payment mismatch or pending reconciliation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Test payment configuration or upstream verification unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/billing/orders": {
+      "get": {
+        "operationId": "billingTestHistory",
+        "description": "At most 30 owner orders. Checkout URLs and creating-order retry keys are owner-only. Test amounts are not formal prices.",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTestHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fixed test purchase or signed notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or CSRF mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not enabled or owner order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account changed, payment mismatch or pending reconciliation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Test payment configuration or upstream verification unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/billing/checkout": {
+      "post": {
+        "operationId": "billingTestCheckout",
+        "description": "Server fixes 10 test credits / JPY 1000. Only sk_test_/rk_test_ keys accepted. Reuses an owner idempotency key and a persisted Stripe idempotency key after lost responses. No credit grant here. Default Stripe Session expiration; ambiguous unbound requests older than 23 hours stop for reconciliation.",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Account-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[-a-zA-Z0-9_]{16,120}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTestOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fixed test purchase or signed notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or CSRF mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not enabled or owner order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account changed, payment mismatch or pending reconciliation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Test payment configuration or upstream verification unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingTestPurchase"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/billing/orders/{id}/confirm": {
+      "post": {
+        "operationId": "billingTestConfirm",
+        "description": "Retrieve Stripe Session, line item, expanded PaymentIntent and Charge; verify owner, mode, metadata, exact amount, quantity and paid state. Atomically grant once to the separate test wallet. Return URL parameters alone never grant. Refunded/disputed payments enter review and cannot regrant.",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Account-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTestConfirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fixed test purchase or signed notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or CSRF mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not enabled or owner order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account changed, payment mismatch or pending reconciliation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Test payment configuration or upstream verification unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/stripe/webhook": {
+      "post": {
+        "operationId": "billingStripeTestWebhook",
+        "description": "Raw JSON body, maximum 256 KiB. Official Stripe timestamp/signature verification, test-mode events only, no session cookie required. Retrieve current Stripe state; verify amount/owner and atomically deduplicate event and grant/revoke. Supports checkout.session.completed/async_payment_succeeded/async_payment_failed/expired, charge.refunded and charge.dispute.created. Unknown events/orders are acknowledged without grants. No raw events or card data stored.",
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acknowledged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "received"
+                  ],
+                  "properties": {
+                    "received": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fixed test purchase or signed notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not enabled or owner order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account changed, payment mismatch or pending reconciliation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Raw body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "application/json required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Test payment configuration or upstream verification unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -1696,8 +3087,12 @@
               },
               "maxCalls": {
                 "type": "integer",
-                "minimum": 1,
-                "maximum": 100
+                "minimum": 0,
+                "maximum": 1000000000,
+                "description": "Provider call cap in development; available image credits in an authenticated account health request."
+              },
+              "accountCredits": {
+                "$ref": "#/components/schemas/AccountCredits"
               }
             }
           }
@@ -3585,8 +4980,529 @@
                 }
               ]
             }
+          },
+          "accountGeneration": {
+            "$ref": "#/components/schemas/AccountGeneration"
           }
         }
+      },
+      "AccountUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "email",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AccountCredits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "available",
+          "held",
+          "used",
+          "granted"
+        ],
+        "properties": {
+          "available": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "held": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "granted": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "AccountSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "user",
+          "credits",
+          "csrfToken"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountUser"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountCredits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "csrfToken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AccountGeneration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jobId",
+          "credits"
+        ],
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/AccountCredits"
+          }
+        }
+      },
+      "AccountHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "images",
+          "jobs",
+          "credits"
+        ],
+        "properties": {
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "groupId",
+                "title",
+                "capturedAt",
+                "imageSha256",
+                "result",
+                "imageUrl"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "groupId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "capturedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "imageSha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "result": {
+                  "type": "object",
+                  "description": "Generation metadata only; original input photos and image data URLs are not returned."
+                },
+                "imageUrl": {
+                  "type": "string",
+                  "pattern": "^/api/v1/account/productions/[a-f0-9-]{36}/image$"
+                }
+              }
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "quantity",
+                "status",
+                "createdAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "enum": [
+                    1,
+                    3
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "running",
+                    "complete",
+                    "failed",
+                    "unknown"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "credits": {
+            "$ref": "#/components/schemas/AccountCredits"
+          }
+        }
+      },
+      "GoogleLoginStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "linked",
+          "email"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "GoogleLoginStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "enum": [
+              "login",
+              "link"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "description": "login is anonymous. link requires the current authenticated session, CSRF header and confirmation of its current password. Matching email alone never links accounts.",
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "mode"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "link"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "password"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "mode"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "login"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "BillingTestCredits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "available",
+          "granted",
+          "revoked"
+        ],
+        "properties": {
+          "available": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "granted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revoked": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "BillingTestPack": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "credits",
+          "amount",
+          "currency",
+          "name",
+          "testOnly"
+        ],
+        "properties": {
+          "id": {
+            "const": "test-10"
+          },
+          "credits": {
+            "const": 10
+          },
+          "amount": {
+            "const": 1000
+          },
+          "currency": {
+            "const": "jpy"
+          },
+          "name": {
+            "type": "string"
+          },
+          "testOnly": {
+            "const": true
+          }
+        }
+      },
+      "BillingTestStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "mode",
+          "livePaymentsEnabled",
+          "packs",
+          "note",
+          "configured",
+          "webhookConfigured",
+          "testCredits"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "mode": {
+            "const": "test"
+          },
+          "livePaymentsEnabled": {
+            "const": false
+          },
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingTestPack"
+            },
+            "minItems": 1,
+            "maxItems": 1
+          },
+          "note": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "webhookConfigured": {
+            "type": "boolean"
+          },
+          "testCredits": {
+            "$ref": "#/components/schemas/BillingTestCredits"
+          }
+        }
+      },
+      "BillingTestPurchase": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "packId",
+          "testConsent"
+        ],
+        "properties": {
+          "packId": {
+            "const": "test-10"
+          },
+          "testConsent": {
+            "const": true
+          }
+        }
+      },
+      "BillingTestOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "packId",
+          "credits",
+          "amount",
+          "currency",
+          "mode",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "checkoutUrl",
+          "retryKey"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packId": {
+            "const": "test-10"
+          },
+          "credits": {
+            "const": 10
+          },
+          "amount": {
+            "const": 1000
+          },
+          "currency": {
+            "const": "jpy"
+          },
+          "mode": {
+            "const": "test"
+          },
+          "status": {
+            "enum": [
+              "creating",
+              "open",
+              "pending",
+              "paid",
+              "expired",
+              "review"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checkoutUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^https://checkout\\.stripe\\.com/"
+          },
+          "retryKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[-a-zA-Z0-9_]{16,120}$"
+          }
+        }
+      },
+      "BillingTestHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orders",
+          "testCredits"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/BillingTestOrder"
+            }
+          },
+          "testCredits": {
+            "$ref": "#/components/schemas/BillingTestCredits"
+          }
+        }
+      },
+      "BillingTestConfirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order",
+          "testCredits"
+        ],
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/BillingTestOrder"
+          },
+          "testCredits": {
+            "$ref": "#/components/schemas/BillingTestCredits"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "AccountSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-samune_session",
+        "description": "HTTPS host-only HttpOnly SameSite=Strict cookie. Loopback HTTP uses samune_local_session. Never exposed in JSON."
       }
     }
   }

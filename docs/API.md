@@ -1,5 +1,25 @@
 # v1 API / 生成と評価の境界
 
+2026-11-26：Renderの公開テストで、初回は発行されたHTTPS URLを読み取り、Google・Stripeの設定前でも起動する。公開テストのStripeは宛先の署名シークレットを設定してから購入を受け付ける。HTTPの要求・応答形式とOpenAPI 0.3.16を引き続き使用する。公開起動とホスティング設定は相互レビュー対象。 [配置と検証記録](RENDER-PREVIEW.md)
+
+2026-11-26：`THUMBNAIL_DATA_DIR` でDB・認証設定・参考ライブラリの既定パスを変更可能にし、公開準備用の安全な起動とバックアップ/復元CLIを追加。未指定のローカル保存先、JSON API/OpenAPI 0.3.16、生成版・採点は維持。保存・起動・A固定ソース一覧・Docker関連は相互レビュー対象。[範囲と配置条件](DEPLOYMENT-MIGRATION.md)。
+
+2026-11-24（実装修正）：Stripe API 2026-11-18.endiveに合わせ、Checkout作成を `allowed_payment_method_types` へ修正。Session未作成の受付は本人の確認後に同じ注文キーで再開する。自社APIの要求・応答、OpenAPI 0.3.16、カタログ・実生成枠・採点は維持。[原因・復旧と確認範囲](BILLING.md)。
+
+2026-11-24：OpenAPI 0.3.16。認証済みのテスト決済status/orders/checkout/confirmと、署名付きStripe webhookを追加。サーバー固定の10枚分・1,000円はテスト値。本番決済は無効で、テスト分は既存の生成枠へ加算しない。購入受付・台帳・重複通知処理を永続化し、価格・所有者・支払完了・返金等をStripe APIで照会する。公式stripe 23.2.0。server・DB・shared・依存/lockfile・A固定コード一覧は相互レビュー対象。[設定・契約・確認範囲](BILLING.md)。
+
+2026-11-23：OpenAPI 0.3.15。Googleのstatus/start/callback、既存アカウントへの明示的な連携、state/browser cookie/nonce/PKCE、公式ライブラリによるIDトークン検証を追加。callbackは生のエラー等を出さず固定ラベルの303で戻す。依存・lockfile・server・OpenAPI・A実行コード一覧は相互レビュー対象。アカウント・画像・残高・台帳・生成条件は初期化しない。[詳細](GOOGLE-LOGIN.md)。
+
+2026-11-23：OpenAPI 0.3.14。任意のアカウントモード、`/api/v1/account/*`、生成の`Idempotency-Key`・CSRF/所有者照合・任意のaccountGeneration、認証済みhealthのaccountCreditsを追加する。401/402/403/409/410を区別する。顧客枠の確保・画像保存・消費/返却は永続DBで管理する。server・shared・A固定コード一覧・Node最低版の変更は相互レビュー対象。生成プロンプト・モデル・生成版・採点・旧比較記録は維持。[詳細](ACCOUNTS.md)。
+
+2026-11-22：公開用`/editor`と従来の開発用`/editor-dev`を分離。公開用は追加素材を折りたたみ、制作履歴の閲覧・PNG保存を常設し、比較・検証・バックアップを表示しない。公開用下書きは別DBへ初回複写し、開発用の原本・A固定・評価記録を保持する。新しい静的経路とA固定のソース一覧追加は相互レビュー対象。生成プロンプト・JSON API/OpenAPI・生成版・採点・既存記録形式は変更しない。[詳細](SIMPLE-EDITOR.md)。
+
+2026-11-21：紹介ページの英語版を`/en`と`/en/`で固定配信。日本語版と同じCSS/JSを使い、`?lang=ja`/`?lang=en`は紹介ページの明示的な言語指定として扱う。言語選択は専用localStorageキーだけに保存し、エディター・写真・同意・生成要求を変更しない。JSON API/OpenAPIと生成・採点の挙動は不変。serverの静的経路追加は相互レビュー対象。
+
+2026-11-21：`/`をサービス紹介ページに変更し、既存の無料レイアウトデモは`/demo`へ移動。`/landing.css`、`/landing.js`、`/landing-coast.png`を固定の静的配信表に追加する。新しいJSON API、外部送信、決済、認証、生成・採点の挙動変更はない。serverの静的経路追加は相互レビュー対象。A固定の実行コードハッシュには従来どおりserverが含まれるため、更新前に固定した入力は新しい条件として固定し直す。[詳細](LANDING-PAGE.md)。
+
+2026-11-21：画像モデルをgpt-image-2.6-sunburstへ変更。完成PNGはmedium、1536×864、n=1を維持し、generation_versionは1枚0.16.0〜0.16.3、3案0.16.0-natural/editorial/message。入力・応答構造とOpenAPI0.3.13は維持する。A固定は新モデルとコードを含む別のIDになり、旧結果は維持する。共有説明・人工fixture・解析の既知版変更は相互レビュー対象。[詳細](IMAGE-MODEL.md)。
+
 2026-11-07：3案生成は写真・字体・図形・余白を変える3方向を依頼し、generation_versionをai-complete-0.15.0-natural/editorial/messageで区別する。API構造とOpenAPI0.3.13は維持し、方向を表す版は出力品質の判定ではない。比較・書き出し・解析で保持し、解析のメモ利用有無の既知版にも追加した。1枚生成の指示と版は維持。共有説明・解析の既知版・A固定のソース一覧は相互レビュー対象。[詳細](THREE-VARIANTS.md)。
 
 2026-11-07：401/403のPROVIDER_AUTH（503）は既存の形式を維持し、expired_secret_key・invalid_api_key・アクセス拒否の案内を区別。認証エラー本文は最大8KiBで読み、許可したエラーコードだけを固定の案内へ対応させる。上流の生の本文は公開せず、再試行しない。healthのkeyConfiguredは読み込みの有無であり、認証成功を表さない。
@@ -179,7 +199,7 @@ Day 3: SVG内の文字は同梱フォントから生成したpathです。PNGは
 
 見出しと構図は同じ画像編集API呼び出しで作る。見出し用の追加リクエストは行わず、既存と同じ1回1枚。料金は実際の利用履歴で確認する。構図の違い・人物保持・適切な見出しは新しい指示でも実画像の確認が必要。
 
-モデルgpt-image-2.5-flare、images/edits、medium品質、n=1。画像生成と編集は同じプロセス内の回数・同時実行制限を共有。失敗も1回、自動再試行なし。金額のハード上限ではない。参考: https://developers.openai.com/api/reference/resources/images/methods/edit
+モデルgpt-image-2.6-sunburst、images/edits、medium品質、n=1。画像生成と編集は同じプロセス内の回数・同時実行制限を共有。失敗も1回、自動再試行なし。金額のハード上限ではない。参考: https://developers.openai.com/api/reference/resources/images/methods/edit
 
 serverとOpenAPIの新規経路は相互レビュー対象。採点側ではai_completeを既存候補のように評価しない。
 

@@ -22,7 +22,7 @@ test('source scenery and object fidelity remain binding across all layouts and r
   const value={...input,consent:true,design,...(revision?{revision:{instruction:'文字を少し小さく',parentImageId:'previous',imageDataUrl:dataUrl(png())}}:{})};
   await generateComplete(value,{generate:async received=>{calls++;const prompt=completePrompt(received);assert.match(prompt,/PHOTO MATERIAL BOUNDARY/);assert.match(prompt,/must remain absent even if named in the title/);assert.match(prompt,/SOURCE OBJECT FIDELITY/);assert.match(prompt,/two-dimensional crop, scale or translation/);assert.match(prompt,/same photographed item/);assert.match(prompt,/COLOR AND LIGHT/);assert.match(prompt,/FINAL MATERIAL CHECK/);assert.match(prompt,/DISTINCTIVE FACTS/);assert.match(prompt,/units, qualifiers and ranges exactly/);assert.match(prompt,/central supported detail visual emphasis/);assert.ok(prompt.length<30000);return dataUrl(png());}});
  }
- assert.equal(calls,10);assert.equal(COMPLETE_GENERATION_VERSION,'ai-complete-0.10.2');
+ assert.equal(calls,10);assert.equal(COMPLETE_GENERATION_VERSION,'ai-complete-0.16.0');
  const manual=completePrompt({...input,headlineMode:'manual',headline:'港食堂'});assert.match(manual,/Render exactly/);assert.doesNotMatch(manual,/DISTINCTIVE FACTS|ARTIFICIAL EDITING EXAMPLES/);
  assert.equal(feedbackUsage({result:{generation_version:COMPLETE_GENERATION_VERSION}}).feedbackUsageKnown,true);
  assert.equal(feedbackUsage({result:{generation_version:'ai-complete-0.10.3'}}).feedbackUsageKnown,false);

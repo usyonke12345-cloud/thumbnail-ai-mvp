@@ -13,6 +13,26 @@ const spec=JSON.parse(await readFile(new URL('../shared/openapi.json',import.met
 const schema=spec.paths['/api/v1/complete-thumbnail'].post.requestBody.content['application/json'].schema;
 const fixture=JSON.parse(await readFile(new URL('../docs/fixtures/complete-generation-options.json',import.meta.url),'utf8'));
 
+test('billing contracts fix test prices and isolate test credits without exposing secrets or enabling live payments',async()=>{
+ const sample=JSON.parse(await readFile(new URL('../docs/fixtures/billing-test.json',import.meta.url),'utf8'));
+ assert.equal(sample.source,'synthetic');for(const [key,name]of [['status','BillingTestStatus'],['purchase','BillingTestPurchase'],['history','BillingTestHistory'],['confirmation','BillingTestConfirmation']])assert.ok(matches(sample[key],{$ref:'#/components/schemas/'+name}));
+ assert.equal(matches({...sample.purchase,amount:1},{$ref:'#/components/schemas/BillingTestPurchase'}),false);assert.equal(matches({...sample.status,livePaymentsEnabled:true},{$ref:'#/components/schemas/BillingTestStatus'}),false);assert.equal(matches({...sample.status,secretKey:'must-not-appear'},{$ref:'#/components/schemas/BillingTestStatus'}),false);
+ assert.equal(sample.realGenerationCredits.available,0);assert.equal(sample.confirmation.testCredits.available,10);assert.ok(spec.paths['/api/v1/account/billing/checkout'].post.security);assert.equal(spec.paths['/api/v1/billing/stripe/webhook'].post.security,undefined);
+});
+
+test('Google contracts expose availability and an explicit password-confirmed link without leaking credentials',async()=>{
+ const sample=JSON.parse(await readFile(new URL('../docs/fixtures/google-login.json',import.meta.url),'utf8')),start={$ref:'#/components/schemas/GoogleLoginStart'},status={$ref:'#/components/schemas/GoogleLoginStatus'};
+ assert.equal(sample.source,'synthetic');assert.ok(matches(sample.disabledStatus,status));assert.ok(matches(sample.linkedStatus,status));assert.ok(matches(sample.anonymousStart,start));assert.ok(matches(sample.explicitLink,start));assert.equal(matches({mode:'link'},start),false);assert.equal(matches({mode:'login',password:'unexpected'},start),false);assert.equal(matches({...sample.linkedStatus,clientSecret:'must-not-appear'},status),false);
+ assert.deepEqual(sample.scopes,['openid','email']);assert.ok(spec.paths['/api/v1/account/google/callback'].get.responses['303']);
+});
+
+test('account session and credit settlement are explicit contracts without session cookies, passwords or inferred payments',async()=>{
+ const sample=JSON.parse(await readFile(new URL('../docs/fixtures/account-session.json',import.meta.url),'utf8'));
+ assert.equal(sample.source,'synthetic');assert.ok(matches(sample.session,{$ref:'#/components/schemas/AccountSession'}));assert.ok(matches(sample.partialBatchSettlement,{$ref:'#/components/schemas/AccountGeneration'}));
+ assert.equal(matches({...sample.session,password:'must not appear'},{$ref:'#/components/schemas/AccountSession'}),false);assert.equal(matches({...sample.partialBatchSettlement,credits:{...sample.partialBatchSettlement.credits,available:-1}},{$ref:'#/components/schemas/AccountGeneration'}),false);
+ assert.ok(spec.paths['/api/v1/account/productions/{id}/image'].get.security);assert.ok(!spec.paths['/api/v1/account/credits']);
+});
+
 test('three-variant responses and partial failures match OpenAPI while missing, extra or ambiguous outcomes are rejected',async()=>{
  const f=JSON.parse(await readFile(new URL('../docs/fixtures/four-photos.json',import.meta.url),'utf8')),input={...f.input,consent:true};
  const endpoint=spec.paths['/api/v1/complete-thumbnail-batch'].post;

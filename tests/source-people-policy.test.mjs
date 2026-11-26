@@ -21,7 +21,7 @@ function checkPeopleBoundary(prompt){
 function providerFor(check,maxCalls=1){return createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'synthetic-test-key',OPENAI_IMAGE_ENABLED:'true',OPENAI_MAX_CALLS:String(maxCalls)},fetchImpl:async(url,{body})=>{
  assert.match(url,/images\/edits$/);checkPeopleBoundary(body.get('prompt'));
  assert.deepEqual(Buffer.from(await body.getAll('image[]')[0].arrayBuffer()),source);
- for(const [key,value]of Object.entries({model:'gpt-image-2.5-flare',quality:'medium',size:'1536x864',n:'1'}))assert.equal(body.get(key),value);
+ for(const [key,value]of Object.entries({model:'gpt-image-2.6-sunburst',quality:'medium',size:'1536x864',n:'1'}))assert.equal(body.get(key),value);
  await check(body);return new Response(JSON.stringify({data:[{b64_json:finished.toString('base64')}]}));
 }});}
 

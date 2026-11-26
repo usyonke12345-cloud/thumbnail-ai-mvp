@@ -5,7 +5,12 @@ import { resolve } from 'node:path';
 import { runPipeline } from './pipeline.mjs';
 import { ApiError } from '../shared/contracts.mjs';
 import { generationMode } from './generation/index.mjs';
-import {generateComplete} from './generation/complete.mjs';
+import {generateComplete,validateComplete} from './generation/complete.mjs';
+import {createAccountService} from './accounts/service.mjs';
+import {accountRoutes} from './accounts/http.mjs';
+import {createGoogleLogin} from './accounts/google.mjs';
+import {createBillingService} from './billing/service.mjs';
+import {billingRoutes} from './billing/http.mjs';
 import {generateCompleteBatch} from './generation/complete-batch.mjs';
 import {generateBackground} from './generation/openai.mjs';
 import {analyzePngAssets,MAX_JSON_BYTES} from './analysis/complete-png.mjs';
@@ -14,6 +19,18 @@ import {referenceStore} from './references/store.mjs';
 import {youtubeApiKey} from './references/settings.mjs';
 import {prepareCompleteReferences} from './references/selection.mjs';
 const assets=new Map([['/complete-gallery.js',['complete-gallery.js','text/javascript; charset=utf-8']],['/complete-gallery-model.js',['complete-gallery-model.js','text/javascript; charset=utf-8']],['/complete-gallery-store.js',['complete-gallery-store.js','text/javascript; charset=utf-8']],['/review', ['review.html','text/html; charset=utf-8']],['/review.js',['review.js','text/javascript; charset=utf-8']],['/comparison-model.js',['comparison-model.js','text/javascript; charset=utf-8']],['/comparison-store.js',['comparison-store.js','text/javascript; charset=utf-8']],["/editor-draft.js",["editor-draft.js","text/javascript; charset=utf-8"]],['/editor',['editor.html','text/html; charset=utf-8']],['/editor.js',['editor.js','text/javascript; charset=utf-8']],['/editor-layout.js',['editor-layout.js','text/javascript; charset=utf-8']],['/', ['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/references',['references.html','text/html; charset=utf-8']],['/references.js',['references.js','text/javascript; charset=utf-8']]]);
+assets.set('/demo',['layout-demo.html','text/html; charset=utf-8']);
+assets.set('/en',['index.en.html','text/html; charset=utf-8']);
+assets.set('/en/',['index.en.html','text/html; charset=utf-8']);
+assets.set('/landing.css',['landing.css','text/css; charset=utf-8']);
+assets.set('/editor.css',['editor.css','text/css; charset=utf-8']);
+assets.set('/editor-shell.js',['editor-shell.js','text/javascript; charset=utf-8']);
+assets.set('/editor-dev',['editor-dev.html','text/html; charset=utf-8']);
+assets.set('/account',['account.html','text/html; charset=utf-8']);
+assets.set('/google-signin-logo.png',['assets/auth/google-g.png','image/png']);
+for(const file of ['editor-dev.js','multi-photo-dev.js','creation-history.js','editor-session-storage.js','editor-public-draft.js','account-client.js','account-history.js','account.js','account-google.js','account-billing.js','account.css'])assets.set('/'+file,[file,file.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8']);
+assets.set('/landing.js',['landing.js','text/javascript; charset=utf-8']);
+assets.set('/landing-coast.png',['assets/landing/coast.png','image/png']);
 assets.set('/complete-png-transfer.js',['complete-png-transfer.js','text/javascript; charset=utf-8']);
 assets.set('/feedback-memory.js',['feedback-memory.js','text/javascript; charset=utf-8']);
 assets.set('/validation-a.js',['validation-a.js','text/javascript; charset=utf-8']);
@@ -31,17 +48,29 @@ assets.set('/shared/complete-designs.mjs',['../shared/complete-designs.mjs','tex
 assets.set('/shared/complete-images.mjs',['../shared/complete-images.mjs','text/javascript; charset=utf-8']);
 assets.set('/shared/thumbnail-references.mjs',['../shared/thumbnail-references.mjs','text/javascript; charset=utf-8']);
 for(const path of ['reference-library.html','reference-library.js','editor-references.js'])assets.set(path.endsWith('.html')?'/reference-library':'/'+path,[path,path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8']);
-export function makeServer({complete=generateComplete,batchComplete=generateCompleteBatch,referenceLibrary=referenceStore,referenceClock=()=>new Date()}={}) {
+export function makeServer({complete=generateComplete,batchComplete=generateCompleteBatch,referenceLibrary=referenceStore,referenceClock=()=>new Date(),googleLoginFactory=accounts=>createGoogleLogin({accounts}),billingFactory=accounts=>createBillingService({accounts}),accounts=process.env.THUMBNAIL_ACCOUNTS_ENABLED==='true'?createAccountService({origin:process.env.THUMBNAIL_ACCOUNT_ORIGIN,allowLocalDevelopment:process.env.THUMBNAIL_ALLOW_LOCAL_DEV==='true'}):null}={}) {
+  let googleLogin,billing;
   const server=createServer(async(req,res)=> {
     const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
     try {
       const path=new URL(req.url,'http://localhost').pathname;
-      if(req.method==='GET' && path==='/api/v1/health') return send(200,{status:'ok',mode:generationMode(),completeGeneration:generateBackground.getStatus()});
+      if(await billingRoutes({req,res,path,accounts,billing:()=>billing??=billingFactory(accounts),send}))return;
+      if(await accountRoutes({req,res,path,accounts,googleLogin:()=>googleLogin??=googleLoginFactory(accounts),send}))return;
+      const development=accounts?.development(req);
+      if(accounts){
+        if(req.headers['x-account-id']!==undefined)accounts.requireUser(req);
+        if(path==='/editor'&&req.method==='GET'&&!accounts.current(req)){res.writeHead(302,{Location:'/account','Cache-Control':'no-store'});return res.end();}
+        if(['/editor-dev','/editor-dev.js','/multi-photo-dev.js','/review','/references','/reference-library'].includes(path)&&!accounts.localDevelopmentPage(req))return send(404,{error:{code:'NOT_FOUND',message:'ページがありません。'}});
+        const administrative=['/api/v1/thumbnails','/api/v1/complete-diagnostics','/api/v1/validation-a/freeze','/api/v1/reference-library/collect','/api/v1/reference-library/observe'];
+        if(administrative.includes(path)&&!development)throw new ApiError(403,'DEVELOPMENT_ONLY','開発用の操作です。');
+        if(req.method==='POST'&&path.startsWith('/api/')){if(development)accounts.sameOrigin(req);else accounts.requireUser(req,true);}
+      }
+      if(req.method==='GET' && path==='/api/v1/health') {const provider=generateBackground.getStatus(),user=accounts&&req.headers['x-account-id']?accounts.requireUser(req):null,credits=user?accounts.store.balance(user.id):null;return send(200,{status:'ok',mode:generationMode(),completeGeneration:credits?{...provider,calls:0,maxCalls:credits.available,accountCredits:credits}:provider});}
       if(req.method==='GET'&&path==='/api/v1/reference-library')return send(200,{...await referenceLibrary.list(),youtubeKeyConfigured:!!await youtubeApiKey()});
       if(req.method==='GET'&&/^\/api\/v1\/reference-library\/thumbnail\/[A-Za-z0-9_-]{11}$/.test(path)){const image=await referenceLibrary.thumbnail(path.split('/').at(-1));res.writeHead(200,{'Content-Type':image.mimeType,'Content-Length':image.bytes.length,'X-Thumbnail-SHA256':image.sha256,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});return res.end(image.bytes);}
       if(req.method==='GET' && assets.has(path)) {
         const [file,mime]=assets.get(path), content=await readFile(new URL(`../frontend/${file}`,import.meta.url));
-        res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});return res.end(content);
+        res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',...(accounts&&['/editor','/account'].includes(path)?{'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'same-origin'}:{})});return res.end(content);
       }
       if(!['/api/v1/thumbnails','/api/v1/complete-thumbnail','/api/v1/complete-thumbnail-batch','/api/v1/complete-diagnostics','/api/v1/validation-a/freeze','/api/v1/reference-library/collect','/api/v1/reference-library/observe','/api/v1/reference-library/preview'].includes(path)) return send(404,{error:{code:'NOT_FOUND',message:'ページがありません。'}});
       if(req.method!=='POST') {res.setHeader('Allow','POST');return send(405,{error:{code:'METHOD_NOT_ALLOWED',message:'POSTを使用してください。'}});}
@@ -58,9 +87,11 @@ export function makeServer({complete=generateComplete,batchComplete=generateComp
       if(path==='/api/v1/validation-a/freeze')return send(200,await freezeValidationA(body,{references:{store:referenceLibrary,now:referenceClock()}}));
       if(path==='/api/v1/complete-thumbnail-batch'){
         if(req.headers['x-validation-a-case']!==undefined)throw new ApiError(400,'INVALID_VALIDATION_A','A検証の入力固定は1枚生成で使用してください。');
+        if(accounts&&!development){validateComplete(body);return send(200,await accounts.generation(req,body,3,()=>batchComplete(body,{references:{store:referenceLibrary,now:referenceClock()}})));}
         return send(200,await batchComplete(body,{references:{store:referenceLibrary,now:referenceClock()}}));
       }
       if(path==='/api/v1/complete-thumbnail'){
+        if(accounts&&!development){if(req.headers['x-validation-a-case']!==undefined)throw new ApiError(400,'INVALID_VALIDATION_A','入力固定は開発画面で使用してください。');validateComplete(body);return send(200,await accounts.generation(req,body,1,()=>complete(body,{references:{store:referenceLibrary,now:referenceClock()}})));}
         const validationA=req.headers['x-validation-a-case']===undefined?null:await checkValidationARequest(body,req.headers['x-validation-a-case'],{references:{store:referenceLibrary,now:referenceClock()}});
         return send(200,{...await complete(body,{references:{store:referenceLibrary,now:referenceClock()},expectedReferenceContext:validationA?.referenceContext}),...(validationA?{validationA}:{})});
       }

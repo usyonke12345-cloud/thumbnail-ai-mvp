@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "start": "node backend/server.mjs",
@@ -13,9 +13,13 @@
     "test": "node --test tests/*.test.mjs",
     "references:check": "node scripts/collect-thumbnail-references.mjs --check",
     "references:collect": "node scripts/collect-thumbnail-references.mjs",
-    "references:cache": "node scripts/collect-thumbnail-references.mjs --cache"
+    "references:cache": "node scripts/collect-thumbnail-references.mjs --cache",
+    "deploy:check": "node scripts/start-deployment.mjs --check",
+    "start:preview": "node scripts/start-deployment.mjs"
   },
   "dependencies": {
-    "fontkit": "2.0.4"
+    "fontkit": "2.0.4",
+    "google-auth-library": "11.3.4",
+    "stripe": "23.2.0"
   }
 }

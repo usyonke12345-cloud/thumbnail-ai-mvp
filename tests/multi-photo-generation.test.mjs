@@ -20,7 +20,7 @@ test('three separate source photos reach one edit in order, followed by revision
   assert.deepEqual(Buffer.from(await images[4].arrayBuffer()),reference);assert.equal(images[4].name,'reference-1.png');
   const prompt=body.get('prompt');assert.match(prompt,/Images 1 through 3 are the only photographic material/);assert.match(prompt,/image 4 is the previous completed thumbnail/);
   assert.match(prompt,/Reference image 5 illustrates candidate 1/);assert.match(prompt,/never merge faces/);assert.match(prompt,/choose one coherent depiction/);
-  assert.doesNotMatch(prompt,/image 1, is the sole source|image 1 is the sole authority/);assert.equal(body.get('n'),'1');assert.equal(body.get('model'),'gpt-image-2.5-flare');
+  assert.doesNotMatch(prompt,/image 1, is the sole source|image 1 is the sole authority/);assert.equal(body.get('n'),'1');assert.equal(body.get('model'),'gpt-image-2.6-sunburst');
   assert.equal(body.get('quality'),'medium');assert.equal(body.get('size'),'1536x864');assert.ok(prompt.length<32000);
   return new Response(JSON.stringify({data:[{b64_json:finished.toString('base64')}]}));
  }});

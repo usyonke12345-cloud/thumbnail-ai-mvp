@@ -16,7 +16,7 @@ const source=png(1280,720),finished=png(),input={title:'人工タイトル：雨
 test('new editorial direction reaches one unchanged photo edit and its version survives private export and diagnostics without a fabricated headline or quality score',async()=>{
  let calls=0;const provider=createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'test-key',OPENAI_IMAGE_ENABLED:'true'},fetchImpl:async(url,{body})=>{
   calls++;assert.match(url,/images\/edits$/);assert.deepEqual(Buffer.from(await body.get('image[]').arrayBuffer()),source);assert.equal(body.getAll('image[]').length,1);
-  for(const [key,value]of Object.entries({model:'gpt-image-2.5-flare',quality:'medium',size:'1536x864',n:'1',output_format:'png'}))assert.equal(body.get(key),value);
+  for(const [key,value]of Object.entries({model:'gpt-image-2.6-sunburst',quality:'medium',size:'1536x864',n:'1',output_format:'png'}))assert.equal(body.get(key),value);
   const prompt=body.get('prompt');assert.match(prompt,/HEADLINE EDITING/);assert.match(prompt,/one reason to watch/);assert.match(prompt,/language of the video title/);assert.match(prompt,/TYPESETTING BASELINE/);assert.match(prompt,/REFERENCE PATTERN LIBRARY/);assert.match(prompt,/same people, exact facial features/);assert.match(prompt,/Never render these example headlines/);assert.ok(prompt.includes(JSON.stringify(input.title)));assert.ok(prompt.length<30000);
   return new Response(JSON.stringify({data:[{b64_json:finished.toString('base64')}]}));
  }});

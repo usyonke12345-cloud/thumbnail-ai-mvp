@@ -41,7 +41,7 @@ test('recomposed manual copy and fixed zones do not receive conflicting whole-ph
 test('one recomposition uses one photo edit and a revision uses the original plus the prior design, without extra calls or invented cutout metadata',async()=>{
  let requests=0;const provider=createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'synthetic-test-key',OPENAI_IMAGE_ENABLED:'true',OPENAI_MAX_CALLS:'2'},fetchImpl:async(url,{body})=>{
   requests++;assert.match(url,/images\/edits$/);assert.equal(body.getAll('image[]').length,requests);assert.deepEqual(Buffer.from(await body.getAll('image[]')[0].arrayBuffer()),photo);
-  for(const [key,value]of Object.entries({model:'gpt-image-2.5-flare',n:'1',quality:'medium',size:'1536x864',output_format:'png'}))assert.equal(body.get(key),value);
+  for(const [key,value]of Object.entries({model:'gpt-image-2.6-sunburst',n:'1',quality:'medium',size:'1536x864',output_format:'png'}))assert.equal(body.get(key),value);
   if(requests===2){assert.deepEqual(Buffer.from(await body.getAll('image[]')[1].arrayBuffer()),finished);assert.match(body.get('prompt'),/image 1 is the original photograph, the authoritative source/);assert.match(body.get('prompt'),/preserve unrequested design features/);assert.match(body.get('prompt'),/REVISION SCOPE/);assert.doesNotMatch(body.get('prompt'),/REFERENCE PATTERN LIBRARY|REQUIRED SPATIAL EDIT|Choose one coherent material arrangement/);}
   return new Response(JSON.stringify({data:[{b64_json:finished.toString('base64')}]}));
  }});
@@ -79,7 +79,7 @@ test('A binds service recomposition without copying it into the ordinary baselin
 });
 
 test('all three OpenAPI design enums allow recomposition while existing assessment and image contracts remain separate',async()=>{
- const schema=JSON.parse(await readFile(new URL('../shared/openapi.json',import.meta.url),'utf8'));let count=0;function visit(value){if(!value||typeof value!=='object')return;if(value.properties?.design?.description?.includes('not pixel-identical segmentation')){assert.ok(value.properties.design.enum.includes('recompose'));assert.match(value.properties.design.description,/not pixel-identical segmentation/);count++;}for(const child of Object.values(value))visit(child);}visit(schema);assert.equal(count,3);assert.equal(schema.info.version,'0.3.13');
+ const schema=JSON.parse(await readFile(new URL('../shared/openapi.json',import.meta.url),'utf8'));let count=0;function visit(value){if(!value||typeof value!=='object')return;if(value.properties?.design?.description?.includes('not pixel-identical segmentation')){assert.ok(value.properties.design.enum.includes('recompose'));assert.match(value.properties.design.description,/not pixel-identical segmentation/);count++;}for(const child of Object.values(value))visit(child);}visit(schema);assert.equal(count,3);assert.equal(schema.info.version,'0.3.16');
 });
 
 test('a 0.9.0 fixed case cannot silently use strengthened 0.9.1 edit instructions; analysis keeps the historical memory status',async()=>{

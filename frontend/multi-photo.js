@@ -17,9 +17,9 @@ export async function normalizeAdditionalPhoto(file,{document=globalThis.documen
  }finally{URL.revokeObjectURL(url);}
 }
 async function verifyPhoto(url){const image=new Image();image.src=url;await image.decode();if(image.naturalWidth!==1280||image.naturalHeight!==720)throw new Error('追加写真の実寸法が不正です。');}
-export function createMultiPhotoInput({root,document=globalThis.document,decode=file=>normalizeAdditionalPhoto(file,{document}),verify=verifyPhoto,isBusy=()=>false,onChange=()=>{}}){
+export function createMultiPhotoInput({root,labelText='追加の写真（任意・3枚まで）',document=globalThis.document,decode=file=>normalizeAdditionalPhoto(file,{document}),verify=verifyPhoto,isBusy=()=>false,onChange=()=>{}}){
  const el=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
- const input=el('input'),label=el('label','追加の写真（任意・3枚まで）'),note=el('p','人物・料理・風景など、同じサムネイルに使いたい写真を追加できます。追加写真は全体を素材として渡し、AIが配置を考えます。下の無料編集のプレビューはメイン写真です。'),list=el('div'),status=el('p');
+ const input=el('input'),label=el('label',labelText),note=el('p','同じサムネイルに使いたい人物・料理・風景などを追加できます。'),list=el('div'),status=el('p');
  input.type='file';input.multiple=true;input.accept='image/png,image/jpeg,image/webp';input.setAttribute('aria-label','AI生成に使う追加写真');status.setAttribute('role','status');status.setAttribute('aria-live','polite');label.append(input);root.replaceChildren(label,note,list,status);
  let entries=[],loading=false,locked=false,version=0;
  const blocked=()=>locked||isBusy();

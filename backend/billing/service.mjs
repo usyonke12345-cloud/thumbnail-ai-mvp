@@ -1,0 +1,56 @@
+import Stripe from 'stripe';
+import {createHash} from 'node:crypto';
+import {ApiError} from '../../shared/contracts.mjs';
+import {catalog,TEST_PACK} from './catalog.mjs';
+import {readStripeTestConfiguration} from './config.mjs';
+const fail=(status,code,message)=>{throw new ApiError(status,code,message);};
+const checkoutEvents=new Set(['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired']);
+const reviewEvents=new Set(['charge.refunded','charge.dispute.created']);
+const objectId=value=>typeof value==='string'?value:value?.id;
+function metadataMatches(session,order){return session.client_reference_id===order.user_id&&session.metadata?.order_id===order.id&&session.metadata?.account_id===order.user_id&&session.metadata?.pack_id===order.pack_id&&session.metadata?.credits===String(order.credits)&&session.metadata?.environment==='test';}
+export function verifyCheckoutSnapshot(session,order){
+ if(!session||!/^cs_test_[A-Za-z0-9]+$/.test(session.id??'')||session.livemode!==false||session.mode!=='payment'||!metadataMatches(session,order)||order.stripe_session_id&&session.id!==order.stripe_session_id||session.currency!==order.currency||session.amount_total!==order.amount)fail(409,'PAYMENT_MISMATCH','決済の金額・購入内容・アカウントを照合できませんでした。');
+ const line=session.line_items?.data;if(!Array.isArray(line)||session.line_items.has_more===true||line.length!==1||line[0].quantity!==1||line[0].price?.currency!==order.currency||line[0].price?.unit_amount!==order.amount||line[0].amount_total!==order.amount)fail(409,'PAYMENT_MISMATCH','購入内容を照合できませんでした。');
+ const intent=session.payment_intent,intentId=objectId(intent);if(intentId!==undefined&&intentId!==null&&!/^pi_[A-Za-z0-9]+$/.test(intentId))fail(409,'PAYMENT_MISMATCH','支払い情報を照合できませんでした。');
+ const proof={sessionId:session.id,paymentIntentId:intentId??null,paid:false,expired:session.status==='expired',review:false};
+ if(session.status==='complete'&&session.payment_status==='paid'){
+  const charge=intent?.latest_charge;if(!intent||typeof intent!=='object'||intent.livemode!==false||intent.status!=='succeeded'||intent.amount_received!==order.amount||intent.currency!==order.currency||!charge||typeof charge!=='object'||charge.livemode!==false||charge.paid!==true||charge.status!=='succeeded'||charge.amount!==order.amount||charge.currency!==order.currency||objectId(charge.payment_intent)!==intentId||!Number.isSafeInteger(charge.amount_refunded)||charge.amount_refunded<0)fail(409,'PAYMENT_UNCONFIRMED','支払い完了の確認待ちです。少し待ってから更新してください。');
+  proof.review=charge.refunded===true||charge.amount_refunded>0||charge.disputed===true;proof.paid=!proof.review;
+ }return proof;
+}
+export function createBillingService({accounts,clock=()=>Date.now(),readConfiguration=readStripeTestConfiguration,makeStripe=config=>new Stripe(config.secretKey,{timeout:10000,maxNetworkRetries:0})}={}){
+ const store=accounts.store.billing;let cached;
+ async function configured(){let config;try{config=await readConfiguration();}catch{fail(503,'PAYMENT_NOT_CONFIGURED','テスト決済の接続は準備中です。');}if(!config)fail(503,'PAYMENT_NOT_CONFIGURED','テスト決済の接続は準備中です。');const key=createHash('sha256').update(JSON.stringify(config)).digest('hex');if(cached?.key!==key)cached={key,config,stripe:makeStripe(config)};return cached;}
+ const retrieve=async(stripe,sessionId)=>{try{return await stripe.checkout.sessions.retrieve(sessionId,{expand:['line_items','payment_intent.latest_charge']});}catch{fail(503,'PAYMENT_CONNECTION','決済サービスで支払い状況を確認できませんでした。あとで更新してください。');}};
+ async function synchronize(order,stripe,event=null){if(!order.stripe_session_id)fail(409,'PAYMENT_PENDING','決済の受付を確認中です。元の購入ボタンから再度確認してください。');const session=await retrieve(stripe,order.stripe_session_id);return store.settle(order.id,verifyCheckoutSnapshot(session,order),event);}
+ return {
+  async status(req){const user=accounts.requireUser(req);let config;try{config=(await configured()).config;}catch{}return {...catalog(),configured:!!config,webhookConfigured:!!config?.webhookSecret,testCredits:store.balance(user.id)};},
+  orders(req){const user=accounts.requireUser(req);return store.history(user.id);},
+  async checkout(req,body){
+   const user=accounts.requireUser(req,true);if(!body||Array.isArray(body)||Object.keys(body).some(key=>!['packId','testConsent'].includes(key))||body.packId!==TEST_PACK.id||body.testConsent!==true)fail(400,'INVALID_PURCHASE','プランとテスト決済の確認欄を確認してください。');
+   const {stripe}=await configured();accounts.store.rate(createHash('sha256').update('checkout:'+user.id).digest('hex'),12,60000);const order=store.begin(user.id,req.headers['idempotency-key']);
+   if(order.stripe_session_id)return store.order(user.id,order.id);
+   if(clock()-order.created_at>23*60*60000)fail(409,'PAYMENT_PENDING','古い受付の結果を確認する必要があります。新しい決済は作成していません。');
+   const metadata={order_id:order.id,account_id:user.id,pack_id:order.pack_id,credits:String(order.credits),environment:'test'};
+   let session;try{session=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card'],client_reference_id:user.id,metadata,payment_intent_data:{metadata},line_items:[{price_data:{currency:order.currency,unit_amount:order.amount,product_data:{name:TEST_PACK.name}},quantity:1}],allow_promotion_codes:false,success_url:accounts.origin+'/account?checkout=returned&order='+order.id,cancel_url:accounts.origin+'/account?checkout=cancelled&order='+order.id},{idempotencyKey:'samune-test-checkout-'+order.id});}catch{fail(503,'PAYMENT_CONNECTION','決済の受付を確認できませんでした。同じ購入ボタンから再度お試しください。');}
+   if(!session||session.livemode!==false||session.mode!=='payment'||session.currency!==order.currency||session.amount_total!==order.amount||!/^cs_test_[A-Za-z0-9]+$/.test(session.id??'')||!metadataMatches(session,order))fail(409,'PAYMENT_MISMATCH','テスト決済の受付を照合できませんでした。');
+   let url;try{url=new URL(session.url);}catch{fail(503,'PAYMENT_CONNECTION','決済画面を確認できませんでした。');}if(url.origin!=='https://checkout.stripe.com'||url.username||url.password)fail(503,'PAYMENT_CONNECTION','決済画面の接続先を確認できませんでした。');
+   return store.attach(order.id,session.id,url.href);
+  },
+  async confirm(req,id){const user=accounts.requireUser(req,true),order=store.owned(user.id,id),{stripe}=await configured();accounts.store.rate(createHash('sha256').update('payment-confirm:'+user.id).digest('hex'),30,60000);const purchase=await synchronize(order,stripe);return {order:purchase,testCredits:store.balance(user.id)};},
+  async webhook(raw,signature){
+   const {stripe,config}=await configured();if(!config.webhookSecret)fail(503,'WEBHOOK_NOT_CONFIGURED','テスト通知の接続は未設定です。');
+   let event;try{event=stripe.webhooks.constructEvent(raw,signature,config.webhookSecret);}catch{fail(400,'INVALID_PAYMENT_SIGNATURE','決済通知の署名を確認できませんでした。');}
+   if(event.livemode!==false||typeof event.id!=='string'||!/^evt_[A-Za-z0-9]+$/.test(event.id)||typeof event.type!=='string')fail(400,'INVALID_PAYMENT_EVENT','テスト用の決済通知ではありません。');
+   if(store.processed(event.id))return {received:true};
+   const object=event.data?.object;let order;
+   if(checkoutEvents.has(event.type))order=store.bySession(object?.id)??store.raw(object?.metadata?.order_id??'');
+   else if(reviewEvents.has(event.type))order=store.byPaymentIntent(objectId(object?.payment_intent)??'');
+   else{store.ignoreEvent(event);return {received:true};}
+   if(!order){store.ignoreEvent(event);return {received:true};}
+   const sessionId=order.stripe_session_id??object?.id,session=await retrieve(stripe,sessionId),proof=verifyCheckoutSnapshot(session,order);
+   if(reviewEvents.has(event.type)&&!proof.review)fail(503,'PAYMENT_REVIEW_PENDING','支払いの変更を確認中です。通知を再送してください。');
+   store.settle(order.id,proof,event);return {received:true};
+  }
+ };
+}

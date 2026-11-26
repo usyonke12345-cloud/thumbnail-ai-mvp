@@ -2,7 +2,7 @@ import { ApiError } from '../../shared/contracts.mjs';
 import {completePrompt} from './complete-prompt.mjs';
 
 const ENDPOINT='https://api.openai.com/v1/images/generations';
-const MODEL='gpt-image-2.5-flare';
+const MODEL='gpt-image-2.6-sunburst';
 export const COMPLETE_IMAGE_SETTINGS=Object.freeze({model:MODEL,n:1,size:'1536x864',quality:'medium',output_format:'png'});
 const MAX_RESPONSE_BYTES=16*1024*1024;
 async function authenticationFailure(response) {

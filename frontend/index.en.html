@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Turn up to four photos and your video idea into a YouTube thumbnail with AI. Create a headline, typography, and composition with サムネ工房.">
+  <meta name="theme-color" content="#2f57df">
+  <title>サムネ工房 | Your photos. Your thumbnail.</title>
+  <link rel="stylesheet" href="/landing.css">
+  <script src="/landing.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/en" lang="ja" aria-label="サムネ工房 home"><span class="brand-mark" aria-hidden="true"><i></i><b></b></span><span class="brand-text"><span class="brand-name">サムネ工房</span><span class="brand-reading" lang="en">SAMUNE KOBO</span></span></a>
+    <nav class="main-nav" aria-label="Main navigation"><a href="#examples">Design examples</a><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a></nav>
+    <nav class="language-switch" aria-label="Page language"><a href="/?lang=ja" lang="ja" hreflang="ja">日本語</a><a href="/en" lang="en" hreflang="en" aria-current="page">English</a></nav>
+    <a class="button button-small" href="/editor">Open editor</a>
+  </header>
+  <main id="main">
+    <section class="hero section-wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="beta-label">Beta coming soon</span> AI thumbnails, made from your photos.</p>
+        <h1 id="hero-title">Your photos.<br><span>Your thumbnail.</span></h1>
+        <p class="hero-description">Share your photos, video idea, and the look you have in mind. Create a headline and composition with AI.</p>
+        <div class="hero-actions"><a class="button" href="/editor">Open editor</a><a class="text-link" href="#examples">Explore design ideas</a></div>
+        <p class="hero-note">The editor is currently in Japanese. Review your inputs and confirm paid generation there.</p>
+      </div>
+      <div class="hero-art" aria-label="Illustrative thumbnail design using a scenic image">
+        <div class="art-grid" aria-hidden="true"></div>
+        <div class="photo-chip chip-one" aria-hidden="true"><span class="chip-icon">▧</span> Let your photos lead</div>
+        <div class="hero-thumbnail">
+          <img src="/landing-coast.png" width="1672" height="941" alt="An AI-created illustrative photo of a hillside path and a town overlooking the blue sea" fetchpriority="high" decoding="async">
+          <div class="hero-image-shade"></div>
+          <div class="thumbnail-wording" aria-hidden="true"><span class="thumbnail-small">A little escape from the everyday.</span><span class="thumbnail-large">Weekends<br><em>by the sea.</em></span></div>
+          <span class="thumbnail-tag">TRAVEL VLOG</span>
+        </div>
+        <div class="photo-chip chip-two" aria-hidden="true"><span class="chip-swatch"></span> Make the key words stand out</div>
+        <p class="art-caption">Illustrative design<br>Not an actual service output</p>
+      </div>
+    </section>
+    <div class="capability-strip section-wrap" aria-label="Core features"><p><strong>1–4</strong><span>source photos</span></p><p><strong>1 or 3</strong><span>thumbnail options</span></p><p><strong>PNG</strong><span>downloads</span></p></div>
+
+    <section id="examples" class="examples-section section-wrap" aria-labelledby="examples-title">
+      <div class="section-heading"><div><p class="eyebrow">YOUR PHOTOS, YOUR STYLE</p><h2 id="examples-title">More than one way<br class="mobile-break">to tell your story.</h2></div><p>Keep the scene. Give it space. Make a point.<br>Compare approaches that suit your video.</p></div>
+      <div class="example-workbench">
+        <div class="example-navigation">
+          <p class="example-kicker">One photo. Three directions.</p>
+          <div class="example-tabs" role="tablist" aria-label="Choose an illustrative design">
+            <button id="tab-natural" class="example-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-natural" tabindex="0" data-example="natural"><span class="tab-symbol symbol-photo" aria-hidden="true"></span><span><strong>Keep it natural</strong><small>Keep the feeling of the photo.</small></span></button>
+            <button id="tab-editorial" class="example-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-editorial" tabindex="-1" data-example="editorial"><span class="tab-symbol symbol-editorial" aria-hidden="true"></span><span><strong>Give it space</strong><small>A quieter, editorial look.</small></span></button>
+            <button id="tab-message" class="example-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-message" tabindex="-1" data-example="message"><span class="tab-symbol symbol-message" aria-hidden="true"></span><span><strong>Make a point</strong><small>Put the key words first.</small></span></button>
+          </div>
+          <p class="example-note">These are illustrative previews.<br>Switching them does not generate images.</p>
+        </div>
+        <div class="example-display">
+          <figure id="panel-natural" class="example-panel" role="tabpanel" aria-labelledby="tab-natural" tabindex="0">
+            <div class="sample-thumbnail sample-natural"><img src="/landing-coast.png" width="1672" height="941" alt="A natural design example with a wide scenic photo and a compact white headline below" loading="lazy" decoding="async"><div class="sample-text"><span>A little escape.</span><strong>A seaside day off</strong></div></div>
+            <figcaption><span>Let the scene do the talking</span>Show more of the photo, with a small, readable headline.</figcaption>
+          </figure>
+          <figure id="panel-editorial" class="example-panel" role="tabpanel" aria-labelledby="tab-editorial" tabindex="0" hidden>
+            <div class="sample-thumbnail sample-editorial"><div class="editorial-heading"><span>WEEKEND JOURNAL</span><strong>Time out<br>by the sea.</strong></div><img src="/landing-coast.png" width="1672" height="941" alt="An editorial design example with white space, a scenic photo, and a serif headline" loading="lazy" decoding="async"><span class="editorial-footer">A weekend out of the ordinary.</span></div>
+            <figcaption><span>A little room to breathe</span>Use spacing and serif type for a calm, editorial feel.</figcaption>
+          </figure>
+          <figure id="panel-message" class="example-panel" role="tabpanel" aria-labelledby="tab-message" tabindex="0" hidden>
+            <div class="sample-thumbnail sample-message"><img src="/landing-coast.png" width="1672" height="941" alt="A message-led design example with a closer crop and the words by the sea highlighted in yellow" loading="lazy" decoding="async"><div class="sample-text"><span>Feel like getting away?</span><strong>Weekends<br><em>by the sea.</em></strong></div></div>
+            <figcaption><span>Give the key words more weight</span>Use size and color to emphasize what makes the video interesting.</figcaption>
+          </figure>
+          <p class="sample-disclosure">Illustrative designs using AI-created scenery and typeset text. These are not actual service outputs or evidence of output quality.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="features-section section-wrap" aria-labelledby="features-title">
+      <div class="section-heading"><div><p class="eyebrow">MADE FOR YOUR STORY</p><h2 id="features-title">Your moments. Your ideas.<br>One thumbnail.</h2></div></div>
+      <div class="feature-grid">
+        <article class="feature-card"><div class="feature-visual photo-stack" aria-hidden="true"><div class="stack-photo"><img src="/landing-coast.png" width="1672" height="941" alt="" loading="lazy" decoding="async"></div><div class="stack-back back-one"></div><div class="stack-back back-two"></div><span class="photo-count">Up to 4 photos</span></div><h3>From one photo to four.</h3><p>Bring together your main photo and supporting shots of places, food, or moments. Use up to four photos to create one thumbnail.</p></article>
+        <article class="feature-card"><div class="feature-visual word-sample" aria-hidden="true"><span>A weekend</span><strong>solo trip</strong><i>Make this stand out</i></div><h3>Find the headline in your story.</h3><p>Let AI suggest a short headline from your title and video description. Already have the right words? Enter your own.</p></article>
+        <article class="feature-card"><div class="feature-visual direction-sample" aria-hidden="true"><div class="brief-bubble"><span>The look you want</span><p>Natural photos.<br>A calm travel-journal feel.</p></div><span class="brief-pencil">✎</span></div><h3>Describe the look you have in mind.</h3><p>Describe the typography, the words to emphasize, and how much to edit the photos. Give the design a direction that fits your video.</p></article>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="how-section" aria-labelledby="how-title"><div class="section-wrap">
+      <div class="section-heading"><div><p class="eyebrow">A SIMPLE WORKFLOW</p><h2 id="how-title">Start with the story.</h2></div><p>Start with your photos and video idea.</p></div>
+      <ol class="steps"><li><span class="step-label">Choose your photos</span><h3>Pick the moments that matter.</h3><p>Choose one to four photos. Start with the moment you want to feature.</p></li><li><span class="step-label">Describe your idea</span><h3>Share the story and the mood.</h3><p>Enter a title, describe the video, and share the look you want. You can also specify a headline and editing preferences.</p></li><li><span class="step-label">Choose and save</span><h3>Compare the finished images.</h3><p>Choose one image or three options and confirm paid generation. Check the text and photos, then download a PNG.</p></li></ol>
+    </div></section>
+
+    <section id="pricing" class="pricing-section section-wrap" aria-labelledby="pricing-title">
+      <div class="pricing-copy"><p class="eyebrow">PRICING · PROPOSED LAUNCH PLAN</p><h2 id="pricing-title">Create when you need to.<br>Buy the amount you need.</h2><p>We are preparing a simple plan that lets you buy a set number of thumbnail generations.</p><p class="pricing-note">Purchases are not open yet. Prices and purchase terms will be announced here before launch.</p></div>
+      <article class="price-card" aria-labelledby="plan-title"><span class="plan-label">Proposed prepaid pack</span><h3 id="plan-title">10 thumbnail generations</h3><p class="price-pending">Pricing announced at launch</p><ul><li>Generate one image: use one generation</li><li>Generate three options: use three generations</li><li>Use up to four source photos at a time</li><li>Download finished images as PNG files</li></ul><a class="button button-full" href="/editor">Explore the editor</a><p class="plan-footnote">Purchase terms, expiry, and how failed generations are handled will be explained before sales begin.</p></article>
+    </section>
+
+    <section class="faq-section section-wrap" aria-labelledby="faq-title"><div class="section-heading"><div><p class="eyebrow">GOOD TO KNOW</p><h2 id="faq-title">A few things to know.</h2></div></div>
+      <div class="faq-list">
+        <details><summary>Can it create Japanese text and headlines?</summary><p>Yes. It can use a Japanese title and video description to generate a finished thumbnail with text and composition. You can also enter your own headline. Check the result for typos, clipped text, and changes to people or objects. The editor interface is currently in Japanese.</p></details>
+        <details><summary>What changes between the three options?</summary><p>The same source photos and brief are used to request three directions: natural, editorial, and message-led. The instructions vary typography, color, and photographic composition. How different the results look depends on your preferences and source material.</p></details>
+        <details><summary>Where are my photos sent?</summary><p>When you generate an image, the selected photos, title, video description, headline, and related inputs are sent to OpenAI. Review the inputs in the editor before confirming generation. Storage periods and deletion options for the public service will be explained before launch.</p></details>
+        <details><summary>Were the images on this page made with the service?</summary><p>These are illustrative designs with text placed over AI-created scenery. They are not actual outputs from the service. To judge how well it fits your photos and video, review a finished image created in the editor.</p></details>
+      </div>
+    </section>
+    <section class="closing-section section-wrap" aria-labelledby="closing-title"><span class="closing-mark" aria-hidden="true">✦</span><h2 id="closing-title">Create the face<br class="mobile-break">of your next video.</h2><p>Start with your photos and the story you want to tell.</p><a class="button" href="/editor">Open editor</a><p class="closing-note">This is a development preview. Account registration and purchases are coming later.</p></section>
+  </main>
+  <footer class="site-footer section-wrap"><a class="brand" href="/en" lang="ja" aria-label="サムネ工房 home"><span class="brand-mark" aria-hidden="true"><i></i><b></b></span><span class="brand-text"><span class="brand-name">サムネ工房</span><span class="brand-reading" lang="en">SAMUNE KOBO</span></span></a><p>Your photos. A story worth sharing.</p><small>© 2026 <span lang="ja">サムネ工房</span></small></footer>
+</body>
+</html>

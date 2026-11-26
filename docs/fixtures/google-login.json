@@ -1,0 +1,27 @@
+{
+  "source": "synthetic",
+  "version": "google-login-1.0.0",
+  "disabledStatus": {
+    "enabled": false,
+    "linked": false,
+    "email": null
+  },
+  "linkedStatus": {
+    "enabled": true,
+    "linked": true,
+    "email": "synthetic@example.test"
+  },
+  "anonymousStart": {
+    "mode": "login"
+  },
+  "explicitLink": {
+    "mode": "link",
+    "password": "Synthetic test password 123!"
+  },
+  "scopes": [
+    "openid",
+    "email"
+  ],
+  "callback": "http://127.0.0.1:3004/api/v1/account/google/callback",
+  "initialCredits": 0
+}

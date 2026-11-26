@@ -1,0 +1,17 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - ${SAMUNE_ENV_FILE:?Set the absolute private environment file}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ${SAMUNE_DATA_DIR:?Set the absolute private data directory}:/var/lib/samune-kobo
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777

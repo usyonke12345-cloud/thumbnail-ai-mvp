@@ -29,7 +29,7 @@ test('automatic art direction considers photographic space and video context wit
  const automatic=validateComplete({...input,headlineMode:'auto',headline:null,design:'auto',composition:'auto'}),prompt=completePrompt(automatic);
  assert.match(prompt,/AUTO ART DIRECTION/);assert.match(prompt,/faces, hands and important objects/);assert.match(prompt,/unobstructed low-detail space/);assert.match(prompt,/topic and mood/);assert.match(prompt,/left, right, upper and lower headline zones/);assert.match(prompt,/not a closed list/);assert.match(prompt,/Do not create empty space by relocating/);assert.match(prompt,/broad cloudy blur/);assert.ok(!prompt.includes('DESIGN RECIPE:'));
  let calls=0;const provider=createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'fake-test-key',OPENAI_IMAGE_ENABLED:'true'},fetchImpl:async(url,{body})=>{
-  calls++;assert.match(url,/images\/edits$/);assert.equal(body.get('n'),'1');assert.equal(body.get('quality'),'medium');assert.equal(body.get('model'),'gpt-image-2.5-flare');assert.equal(body.get('prompt'),prompt);assert.deepEqual(Buffer.from(await body.get('image[]').arrayBuffer()),photograph);
+  calls++;assert.match(url,/images\/edits$/);assert.equal(body.get('n'),'1');assert.equal(body.get('quality'),'medium');assert.equal(body.get('model'),'gpt-image-2.6-sunburst');assert.equal(body.get('prompt'),prompt);assert.deepEqual(Buffer.from(await body.get('image[]').arrayBuffer()),photograph);
   return new Response(JSON.stringify({data:[{b64_json:png(1536,864).toString('base64')}]}));
  }});
  await provider(automatic);await assert.rejects(()=>provider(automatic),e=>e.code==='GENERATION_LIMIT');assert.equal(calls,1);
@@ -50,7 +50,7 @@ test('all three design choices reach a single image edit with identical photo, e
  let requests=0;
  const provider=createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'fake-test-key',OPENAI_IMAGE_ENABLED:'true',OPENAI_MAX_CALLS:'3'},fetchImpl:async(url,{body})=>{
   const design=Object.keys(COMPLETE_DESIGNS)[requests++];
-  assert.match(url,/images\/edits$/);assert.equal(body.get('n'),'1');assert.equal(body.get('quality'),'medium');assert.equal(body.get('model'),'gpt-image-2.5-flare');assert.equal(body.get('size'),'1536x864');
+  assert.match(url,/images\/edits$/);assert.equal(body.get('n'),'1');assert.equal(body.get('quality'),'medium');assert.equal(body.get('model'),'gpt-image-2.6-sunburst');assert.equal(body.get('size'),'1536x864');
   assert.deepEqual(Buffer.from(await body.get('image[]').arrayBuffer()),photograph);
   assert.ok(body.get('prompt').includes(`DESIGN RECIPE: ${design}`));assert.ok(body.get('prompt').includes(COMPLETE_DESIGNS[design].typography));assert.ok(body.get('prompt').includes(input.headline));
   return new Response(JSON.stringify({data:[{b64_json:png(1536,864).toString('base64')}]}));

@@ -1,2 +1,105 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>サムネ工房 — MVP</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body><main><span class="badge">2人開発 / MVP</span><h1>写真からサムネを作る。</h1><p>写真・動画内容・見出しから、AIで完成画像を作ります。</p><p><a href="/editor">写真からAI完成画像を作る →</a></p><p><a href="/references">参考サムネの記録・基準づくり</a></p><h2>配色・文字配置の確認デモ</h2><p>下の3案は固定の構図です。実用的な候補がない場合は20件の比較を続けず、写真からのAI生成で品質を確認します。</p><aside id="mode">設定を確認しています。スコアはCTR予測ではありません。</aside><form id="form"><label for="title">動画タイトル</label><input id="title" required maxlength="120" value="AIでサムネ作りを変える"><label for="genre">ジャンル</label><select id="genre"><option value="education">学習・解説</option><option value="gaming">ゲーム</option><option value="vlog">Vlog</option><option value="other">その他</option></select><button id="submit">3案を作る</button></form><p id="status" role="status" aria-live="polite"></p><section id="results" aria-label="サムネイル候補"></section><footer>保存形式: PNG・JPEG・SVG / 1280 × 720　・　レイアウト評価: コントラスト、文字数、文字サイズ、収まり（未評価の項目あり）</footer></main></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="写真と動画の内容から、見出し・文字・構成まで。サムネ工房は、最大4枚の写真でYouTubeのサムネイルをつくれるAIツールです。">
+  <meta name="theme-color" content="#2f57df">
+  <title>サムネ工房｜その写真が、動画の顔に。</title>
+  <link rel="stylesheet" href="/landing.css">
+  <script src="/landing.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <a class="brand" href="/" lang="ja" aria-label="サムネ工房 ホーム"><span class="brand-mark" aria-hidden="true"><i></i><b></b></span><span class="brand-text"><span class="brand-name">サムネ工房</span><span class="brand-reading" lang="en">SAMUNE KOBO</span></span></a>
+    <nav class="main-nav" aria-label="メインナビゲーション"><a href="#examples">デザイン例</a><a href="#features">できること</a><a href="#how-it-works">使い方</a><a href="#pricing">料金</a></nav>
+    <nav class="language-switch" aria-label="表示言語"><a href="/?lang=ja" lang="ja" hreflang="ja" aria-current="page">日本語</a><a href="/en" lang="en" hreflang="en">English</a></nav>
+    <a class="button button-small" href="/editor">エディターを開く</a>
+  </header>
+  <main id="main">
+    <section class="hero section-wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="beta-label">β版準備中</span> 写真からつくる、動画の一枚。</p>
+        <h1 id="hero-title">その写真が、<br><span>動画の顔に。</span></h1>
+        <p class="hero-description">写真と動画の内容、つくりたい雰囲気。<br>見出しも構成も、AIと一緒につくる<br class="desktop-break">サムネイル制作ツールです。</p>
+        <div class="hero-actions"><a class="button" href="/editor">エディターを開く</a><a class="text-link" href="#examples">デザインイメージを見る</a></div>
+        <p class="hero-note">生成は、エディターで内容と有料送信を確認してから。</p>
+      </div>
+      <div class="hero-art" aria-label="風景素材を使った紹介用のデザインイメージ">
+        <div class="art-grid" aria-hidden="true"></div>
+        <div class="photo-chip chip-one" aria-hidden="true"><span class="chip-icon">▧</span> 写真を生かして</div>
+        <div class="hero-thumbnail">
+          <img src="/landing-coast.png" width="1672" height="941" alt="青い海に面した坂道と海辺の町の、紹介用にAIで作成した風景素材" fetchpriority="high" decoding="async">
+          <div class="hero-image-shade"></div>
+          <div class="thumbnail-wording" aria-hidden="true"><span class="thumbnail-small">日常を、ちょっと抜け出して。</span><span class="thumbnail-large">週末は、<br><em>海のそばで。</em></span></div>
+          <span class="thumbnail-tag">TRAVEL VLOG</span>
+        </div>
+        <div class="photo-chip chip-two" aria-hidden="true"><span class="chip-swatch"></span> 伝えたい言葉を主役に</div>
+        <p class="art-caption">紹介用デザインイメージ<br>実際のサービス生成結果ではありません</p>
+      </div>
+    </section>
+    <div class="capability-strip section-wrap" aria-label="主な機能"><p><strong>1〜4枚</strong><span>の写真でつくれる</span></p><p><strong>1枚 / 3案</strong><span>を選んで生成</span></p><p><strong>PNG</strong><span>でダウンロード</span></p></div>
 
+    <section id="examples" class="examples-section section-wrap" aria-labelledby="examples-title">
+      <div class="section-heading"><div><p class="eyebrow">YOUR PHOTOS, YOUR STYLE</p><h2 id="examples-title">伝え方は、<br class="mobile-break">ひとつじゃない。</h2></div><p>写真を主役に。余白ですっきり。言葉を大きく。<br>動画に合う方向を、見比べて選べます。</p></div>
+      <div class="example-workbench">
+        <div class="example-navigation">
+          <p class="example-kicker">同じ素材を、3つの雰囲気に</p>
+          <div class="example-tabs" role="tablist" aria-label="紹介用デザインの切り替え">
+            <button id="tab-natural" class="example-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-natural" tabindex="0" data-example="natural"><span class="tab-symbol symbol-photo" aria-hidden="true"></span><span><strong>写真を生かす</strong><small>自然な空気を、そのままに。</small></span></button>
+            <button id="tab-editorial" class="example-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-editorial" tabindex="-1" data-example="editorial"><span class="tab-symbol symbol-editorial" aria-hidden="true"></span><span><strong>余白を楽しむ</strong><small>落ち着いた、誌面のように。</small></span></button>
+            <button id="tab-message" class="example-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-message" tabindex="-1" data-example="message"><span class="tab-symbol symbol-message" aria-hidden="true"></span><span><strong>見どころを伝える</strong><small>大事な言葉を、いちばん大きく。</small></span></button>
+          </div>
+          <p class="example-note">切り替えは紹介用の表示です。<br>有料生成は行いません。</p>
+        </div>
+        <div class="example-display">
+          <figure id="panel-natural" class="example-panel" role="tabpanel" aria-labelledby="tab-natural" tabindex="0">
+            <div class="sample-thumbnail sample-natural"><img src="/landing-coast.png" width="1672" height="941" alt="風景を広く見せ、白い短い見出しを下に添えた自然なデザインイメージ" loading="lazy" decoding="async"><div class="sample-text"><span>少しだけ、遠くへ。</span><strong>海辺で過ごす休日</strong></div></div>
+            <figcaption><span>写真の空気を大切に</span>風景を広く見せ、文字は読みやすくコンパクトに。</figcaption>
+          </figure>
+          <figure id="panel-editorial" class="example-panel" role="tabpanel" aria-labelledby="tab-editorial" tabindex="0" hidden>
+            <div class="sample-thumbnail sample-editorial"><div class="editorial-heading"><span>WEEKEND JOURNAL</span><strong>海のそばで、<br>ひと休み。</strong></div><img src="/landing-coast.png" width="1672" height="941" alt="余白を設けて風景を配置し、明朝体の見出しを添えた誌面風のデザインイメージ" loading="lazy" decoding="async"><span class="editorial-footer">いつもの週末を、少し特別に。</span></div>
+            <figcaption><span>余白と字体で、すっきり</span>写真と文字に間をつくり、落ち着いた印象へ。</figcaption>
+          </figure>
+          <figure id="panel-message" class="example-panel" role="tabpanel" aria-labelledby="tab-message" tabindex="0" hidden>
+            <div class="sample-thumbnail sample-message"><img src="/landing-coast.png" width="1672" height="941" alt="風景に寄り、海辺という語を黄色い帯で強調した見どころ重視のデザインイメージ" loading="lazy" decoding="async"><div class="sample-text"><span>思い立ったら、出かけよう。</span><strong>週末は<br><em>海辺へ。</em></strong></div></div>
+            <figcaption><span>伝えたい言葉に、強弱を</span>見どころを表す語を、大きさと色で引き立てます。</figcaption>
+          </figure>
+          <p class="sample-disclosure">AI作成の風景素材に文字を配置した紹介例です。サービスの実際の出力・品質を示すものではありません。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="features-section section-wrap" aria-labelledby="features-title">
+      <div class="section-heading"><div><p class="eyebrow">MADE FOR YOUR STORY</p><h2 id="features-title">素材も、こだわりも。<br>一枚にまとめよう。</h2></div></div>
+      <div class="feature-grid">
+        <article class="feature-card"><div class="feature-visual photo-stack" aria-hidden="true"><div class="stack-photo"><img src="/landing-coast.png" width="1672" height="941" alt="" loading="lazy" decoding="async"></div><div class="stack-back back-one"></div><div class="stack-back back-two"></div><span class="photo-count">最大4枚</span></div><h3>一枚でも、四枚でも。</h3><p>主役の写真と、旅先や食事のカット。最大4枚の写真を素材に、ひとつのサムネイルを作れます。</p></article>
+        <article class="feature-card"><div class="feature-visual word-sample" aria-hidden="true"><span>週末の</span><strong>ひとり旅</strong><i>ここを伝えたい</i></div><h3>見どころを、見出しに。</h3><p>タイトルと動画内容から、短い見出しをAIに考えてもらえます。使いたい言葉があれば、自分で指定することも。</p></article>
+        <article class="feature-card"><div class="feature-visual direction-sample" aria-hidden="true"><div class="brief-bubble"><span>仕上がりのイメージ</span><p>写真は自然に。<br>落ち着いた旅の雰囲気で。</p></div><span class="brief-pencil">✎</span></div><h3>「こんな感じ」を、言葉で。</h3><p>字体、強調したい言葉、写真の加工範囲。仕上がりのイメージを伝えて、自分の動画らしい方向へ。</p></article>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="how-section" aria-labelledby="how-title"><div class="section-wrap">
+      <div class="section-heading"><div><p class="eyebrow">A SIMPLE WORKFLOW</p><h2 id="how-title">思いついたら、つくれる。</h2></div><p>まずは写真と動画の話から。</p></div>
+      <ol class="steps"><li><span class="step-label">写真を選ぶ</span><h3>動画の素材を読み込む。</h3><p>使いたい写真を1〜4枚選びます。主役にしたい場面を用意しましょう。</p></li><li><span class="step-label">イメージを伝える</span><h3>内容と雰囲気を書く。</h3><p>タイトル、動画の内容、仕上がりのイメージを入力。見出しや加工範囲も指定できます。</p></li><li><span class="step-label">選んで保存する</span><h3>完成画像を見比べる。</h3><p>1枚か3案を選び、有料送信を確認して生成。文字や写真を確認し、PNGで保存します。</p></li></ol>
+    </div></section>
+
+    <section id="pricing" class="pricing-section section-wrap" aria-labelledby="pricing-title">
+      <div class="pricing-copy"><p class="eyebrow">PRICING · 公開時のプラン案</p><h2 id="pricing-title">必要なときに、<br>必要な枚数を。</h2><p>まずは、回数を購入するシンプルなプランを<br class="desktop-break">準備しています。</p><p class="pricing-note">購入受付は準備中です。価格と購入条件は、<br class="desktop-break">販売開始までにこのページでご案内します。</p></div>
+      <article class="price-card" aria-labelledby="plan-title"><span class="plan-label">回数購入プラン案</span><h3 id="plan-title">10枚分のサムネイル生成</h3><p class="price-pending">価格は公開時にご案内</p><ul><li>1枚生成は、1枚分</li><li>3案まとめて生成は、3枚分</li><li>写真は1回につき最大4枚</li><li>完成画像はPNGでダウンロード</li></ul><a class="button button-full" href="/editor">作成画面を見る</a><p class="plan-footnote">購入条件・有効期限・生成失敗時の扱いは、販売開始前に明示します。</p></article>
+    </section>
+
+    <section class="faq-section section-wrap" aria-labelledby="faq-title"><div class="section-heading"><div><p class="eyebrow">GOOD TO KNOW</p><h2 id="faq-title">使う前に、少しだけ。</h2></div></div>
+      <div class="faq-list">
+        <details><summary>日本語の文字や見出しも作れますか？</summary><p>はい。日本語のタイトルや動画内容から、文字と構成を含む完成画像を生成します。見出しの手入力にも対応しています。生成後は、誤字・文字切れ・人や物の変化をご確認ください。</p></details>
+        <details><summary>3案では、何が変わりますか？</summary><p>同じ素材と希望する雰囲気から、写真を生かす案、余白を生かす案、見どころを強調する案の3方向を依頼します。字体・配色・写真の見せ方を変える指示ですが、希望や素材によって仕上がりの差は変わります。</p></details>
+        <details><summary>写真は、どこへ送られますか？</summary><p>生成時に、選んだ写真とタイトル・動画内容・見出しなどをOpenAIへ送信します。エディターで送信内容を確認してから生成してください。公開版での保存期間と削除方法は、提供開始までにご案内します。</p></details>
+        <details><summary>このページの画像は、サービスで作ったものですか？</summary><p>掲載画像は、AIで作成した風景素材に文字を配置した紹介用デザインです。実際のサービスの出力ではありません。自分の写真や動画内容に合うかは、エディターで作成した完成画像でご確認ください。</p></details>
+      </div>
+    </section>
+    <section class="closing-section section-wrap" aria-labelledby="closing-title"><span class="closing-mark" aria-hidden="true">✦</span><h2 id="closing-title">次の動画の顔を、<br class="mobile-break">つくろう。</h2><p>手元の写真と、伝えたいことから。</p><a class="button" href="/editor">エディターを開く</a><p class="closing-note">現在は開発プレビューです。登録・購入機能は準備中です。</p></section>
+  </main>
+  <footer class="site-footer section-wrap"><a class="brand" href="/" lang="ja" aria-label="サムネ工房 ホーム"><span class="brand-mark" aria-hidden="true"><i></i><b></b></span><span class="brand-text"><span class="brand-name">サムネ工房</span><span class="brand-reading" lang="en">SAMUNE KOBO</span></span></a><p>写真から、伝わる一枚へ。</p><small>© 2026 <span lang="ja">サムネ工房</span></small></footer>
+</body>
+</html>
