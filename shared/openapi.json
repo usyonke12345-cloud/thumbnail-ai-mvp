@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Thumbnail AI MVP",
-    "version": "0.3.16",
+    "version": "0.3.17",
     "description": "Local SVG layout heuristics, opt-in paid complete PNG generation, and local PNG diagnostics. Complete PNG diagnostics are not a quality or CTR score. Optional account mode provides cookie sessions, owner-scoped production images, persistent credits and idempotent generation. Local development mode preserves previous APIs. Test-only Stripe Checkout uses an isolated test wallet; live payments and real credit purchase are not enabled."
   },
   "servers": [
@@ -1715,6 +1715,41 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/account/close": {
+      "post": {
+        "operationId": "accountClose",
+        "description": "Closes the signed-in account in the current preview and revokes all sessions. Pending generation or payment requests must be resolved first.",
+        "security": [{ "AccountSession": [] }],
+        "parameters": [
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string", "format": "uri" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } },
+          { "name": "X-Account-ID", "in": "header", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["confirmation"],
+                "additionalProperties": false,
+                "properties": { "confirmation": { "const": "退会" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account closed",
+            "content": { "application/json": { "schema": { "type": "object", "required": ["ok"], "additionalProperties": false, "properties": { "ok": { "const": true } } } } }
+          },
+          "400": { "description": "Confirmation missing or incorrect", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Login required", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "403": { "description": "Invalid origin or CSRF token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Pending generation or checkout, or the active account changed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },

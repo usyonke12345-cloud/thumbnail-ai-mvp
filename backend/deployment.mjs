@@ -1,5 +1,5 @@
 import {mkdir,open,unlink} from 'node:fs/promises';
-import {isAbsolute,relative,resolve,sep} from 'node:path';
+import {isAbsolute,join,relative,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {runtimePaths} from './runtime-paths.mjs';
@@ -10,6 +10,8 @@ import {readGoogleConfiguration} from './accounts/google-config.mjs';
 import {createBillingService} from './billing/service.mjs';
 import {readStripeTestConfiguration} from './billing/config.mjs';
 import {createReferenceStore} from './references/store.mjs';
+import {readSupportContact} from './support-contact.mjs';
+import {maintainAccounts} from './accounts/retention.mjs';
 import {ApiError} from '../shared/contracts.mjs';
 const sourceRoot=fileURLToPath(new URL('../',import.meta.url)),inside=(root,path)=>{const r=relative(root,path);return r===''||!r.startsWith('..'+sep)&&r!=='..'&&!isAbsolute(r);};
 export function deploymentConfiguration(env=process.env){
@@ -38,10 +40,11 @@ export async function startDeployment({env=process.env,listen=true}={}){
  const config=await inspectDeployment({env,requireIntegrations:false});await mkdir(config.paths.root,{recursive:true,mode:0o700});
  const probe=resolve(config.paths.root,'.write-check-'+randomUUID());const handle=await open(probe,'wx',0o600);try{await handle.writeFile('private-storage-check');}finally{await handle.close();await unlink(probe);}
  const accounts=createAccountService({origin:config.origin,store:createAccountStore({filename:config.paths.accountDatabase}),allowLocalDevelopment:false});
+ let timer,maintenance=Promise.resolve();
  try{
   const {makeServer}=await import('./server.mjs'),disabled=async()=>{throw new ApiError(503,'PAID_GENERATION_DISABLED','公開準備用の環境です。画像生成は未有効です。');};
   const server=makeServer({
-   accounts,complete:disabled,batchComplete:disabled,
+   accounts,complete:disabled,batchComplete:disabled,supportContact:readSupportContact(env),
    referenceLibrary:createReferenceStore({root:config.paths.references}),
    googleLoginFactory:()=>createGoogleLogin({accounts,readConfiguration:()=>readGoogleConfiguration({origin:config.origin,env})}),
    billingFactory:()=>createBillingService({
@@ -52,7 +55,13 @@ export async function startDeployment({env=process.env,listen=true}={}){
     }
    })
   });
-  if(listen)await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(config.port,config.host,resolve);});
-  return {server,accounts,config,async close(){if(server.listening)await new Promise(resolve=>server.close(resolve));accounts.close();}};
+  if(listen){
+   const maintain=()=>maintainAccounts({directory:join(config.paths.root,'account-backups'),database:config.paths.accountDatabase,store:accounts.store});
+   await maintain();
+   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(config.port,config.host,resolve);});
+   timer=setInterval(()=>{maintenance=maintenance.then(maintain).catch(()=>console.error('Account backup maintenance failed. Check the private storage.'));},60*60*1000);
+   timer.unref();
+  }
+  return {server,accounts,config,async close(){clearInterval(timer);if(server.listening)await new Promise(resolve=>server.close(resolve));await maintenance;accounts.close();}};
  }catch(error){accounts.close();throw error;}
 }

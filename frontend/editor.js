@@ -23,7 +23,7 @@ if(isPublicEditor)mountAccountMenu(document.querySelector('#editor-account'));
 const completeGallery=isPublicEditor?createCreationHistory({root:document.querySelector('#creation-history'),...(accountState.enabled?{storage:createAccountHistoryStorage()}: {})}):createCompleteGallery({root:document.querySelector('#complete-comparison'),onRevise:prepareRevision,onRecordsChanged:()=>feedbackMemory?.refresh()});
 const storedFiles=[null,null];let completedResult=null,activeRevision=null,restoring=true,saveTimer,saveQueue=Promise.resolve();
 function captureCurrentDraft(){const additionalPhotos=typeof multiPhotos!=='undefined'?multiPhotos.capture():[];return {version:1,...(additionalPhotos.length?{additionalPhotos}:{}),referenceMode:document.querySelector('#ai-reference-mode')?.value??'required',validationA:validationA?.record(),feedbackSettings:feedbackMemory?.settings(),layout:layout.value,settings,files:storedFiles,headline:headline.value,headlineMode:document.querySelector('#ai-headline-mode').value,design:document.querySelector('#ai-design').value,visualIntent:document.querySelector('#ai-visual-intent').value,title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,composition:document.querySelector('#ai-composition').value,accent:accent.value,position:document.querySelector('#text-position').value,protect:document.querySelector('#protect-subject').value,shade:document.querySelector('#shade').value,result:completedResult,projectName:document.querySelector('#project-name').value,revision:activeRevision?{...activeRevision,instruction:document.querySelector('#revision-instruction').value}:null};}
-function scheduleDraft(){if(restoring)return;clearTimeout(saveTimer);document.querySelector('#draft-status').textContent='下書きを保存しています…';saveTimer=setTimeout(()=>{saveQueue=saveQueue.catch(()=>{}).then(()=>saveDraft(validateDraft(captureCurrentDraft()))).then(()=>{document.querySelector('#draft-status').textContent='下書きをこのブラウザに保存しました。リロード後に復元できます。';}).catch(()=>{document.querySelector('#draft-status').textContent='下書きを保存できません。容量やブラウザ設定を確認し、完成PNGをファイルへ保存してください。';});},300);}
+function scheduleDraft(){if(restoring)return;clearTimeout(saveTimer);document.querySelector('#draft-status').textContent='下書きを保存しています…';saveTimer=setTimeout(()=>{saveQueue=saveQueue.catch(()=>{}).then(()=>saveDraft(validateDraft(captureCurrentDraft()))).then(()=>{document.querySelector('#draft-status').textContent='下書きをこのブラウザに保存しました。リロード後に復元できます。';}).catch(error=>{document.querySelector('#draft-status').textContent=error.code==='DRAFT_CLEARED'?error.message:'下書きを保存できません。容量やブラウザ設定を確認し、完成PNGをファイルへ保存してください。';});},300);}
 function showCompleted(data,state='received'){
  const identical=state==='received'&&completedResult?.imageDataUrl===data.imageDataUrl;
  completedResult=data;const image=document.createElement('img'),link=document.createElement('a'),note=document.createElement('p'),notice=document.createElement('p');
@@ -345,12 +345,26 @@ async function restoreDraft(){
  catch{document.querySelector('#draft-status').textContent='下書きを読み込めませんでした。ブラウザの保存設定を確認してください。通常編集は使えます。';}
  finally{restoring=false;feedbackMemory.refresh();updateHeadlineControls();designGuide.render();document.querySelector('#manual-editor-options').open=layout.value!=='single';document.querySelector('#ai-content-notes').open=!!document.querySelector('#ai-brief').value.trim();document.querySelector('#editor-workspace').disabled=false;document.querySelector('#ai-consent').checked=false;}
 }
-document.querySelector('#clear-draft').addEventListener('click',async()=>{
- if(!window.confirm('このブラウザの写真下書き・入力内容・完成画像・比較履歴を消しますか？ 必要なPNGは先にファイルへ保存してください。'))return;
- restoring=true;clearTimeout(saveTimer);document.querySelector('#editor-workspace').disabled=true;
- try{await saveQueue.catch(()=>{});await completeGallery.clear();await deleteDraft();for(let i=0;i<2;i++){storedFiles[i]=null;photos[i]=null;versions[i]++;cards[i].querySelector('input[type="file"]').value='';}completedResult=null;activeRevision=null;multiPhotos.clear();validationA.restore(null);feedbackMemory.restore(undefined);document.querySelector('#project-name').value='';renderRevision();document.querySelector('#ai-reference-mode').value='required';document.querySelector('#ai-composition').value='auto';document.querySelector('#ai-design').value='auto';document.querySelector('#ai-visual-intent').value='';document.querySelector('#ai-headline-mode').value='auto';document.querySelector('#ai-result').replaceChildren();document.querySelector('#ai-source').replaceChildren();document.querySelector('#auto-candidates').replaceChildren();headline.value='';document.querySelector('#ai-title').value='';document.querySelector('#ai-brief').value='';document.querySelector('#ai-consent').checked=false;draw();document.querySelector('#draft-status').textContent='このブラウザの下書きと完成画像の比較履歴を消しました。';}
- catch{document.querySelector('#draft-status').textContent='下書きを消せませんでした。ブラウザの保存設定を確認してください。';}
- finally{restoring=false;updateHeadlineControls();designGuide.render();document.querySelector('#ai-advanced-headline').open=false;document.querySelector('#ai-content-notes').open=false;document.querySelector('#editor-workspace').disabled=false;}
+document.querySelector('#clear-draft').addEventListener('click',async({currentTarget:button})=>{
+ const workspace=document.querySelector('#editor-workspace');
+ if(restoring||button.disabled||workspace.disabled)return;
+ if(!window.confirm('このブラウザーの下書きを削除しますか？ 作業中の写真と入力内容、完成画像の下書きコピーを消去します。'))return;
+ const message=document.querySelector('#draft-delete-status');
+ restoring=true;
+ clearTimeout(saveTimer);
+ button.disabled=workspace.disabled=true;
+ message.textContent='下書きを削除しています…';
+ try{
+  await saveQueue.catch(()=>{});
+  await deleteDraft();
+ }catch(error){
+  message.textContent=error.code==='DRAFT_CLEARED'?error.message:'下書きを削除できませんでした。ブラウザーの保存設定を確認してください。';
+  restoring=false;
+  button.disabled=workspace.disabled=false;
+  return;
+ }
+ message.textContent='下書きを削除しました。';
+ window.location.reload();
 });
 
 function downloadLocal(name,body,type,{autoStart=true}={}){const blob=new Blob([body],{type}),a=document.createElement('a');let url,timer;const prepare=()=>{if(!url){url=URL.createObjectURL(blob);a.href=url;}clearTimeout(timer);timer=setTimeout(()=>{URL.revokeObjectURL(url);url=null;},60000);};a.download=name;a.textContent='ファイルを保存';a.addEventListener('click',prepare);prepare();if(autoStart)a.click();return a;}

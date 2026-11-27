@@ -11,6 +11,7 @@ import {deploymentConfiguration,inspectDeployment,startDeployment} from '../back
 import {createAccountStore} from '../backend/accounts/store.mjs';
 import {readGoogleConfiguration} from '../backend/accounts/google-config.mjs';
 import {readStripeTestConfiguration} from '../backend/billing/config.mjs';
+import {readSupportContact} from '../backend/support-contact.mjs';
 import {backupAccounts,restoreAccounts} from '../scripts/account-backup.mjs';
 import {png,dataUrl} from './helpers/complete-png.mjs';
 const envFor=root=>({THUMBNAIL_DEPLOY_PROFILE:'preview',THUMBNAIL_ACCOUNTS_ENABLED:'true',THUMBNAIL_ALLOW_LOCAL_DEV:'false',THUMBNAIL_ACCOUNT_ORIGIN:'https://app.example.test',THUMBNAIL_DATA_DIR:root,GOOGLE_OAUTH_CLIENT_ID:'123456789-synthetic.apps.googleusercontent.com',GOOGLE_OAUTH_CLIENT_SECRET:'synthetic-secret-not-real',STRIPE_TEST_SECRET_KEY:'sk_test_SYNTHETICneverReal',STRIPE_TEST_WEBHOOK_SECRET:'whsec_SYNTHETIConly'});
@@ -68,7 +69,27 @@ test('the Render URL boots without provider keys and checkout waits for the publ
   assert.equal(app.config.googleReady,false);
   assert.equal(app.config.stripeTestReady,false);
   const request=await listenForPreview(app,new URL(origin).host);
-  assert.equal((await request('/')).status,200);
+  for(const [path,lang,links] of [
+   ['/','ja',['/account','/help','/privacy','/help#contact']],
+   ['/en','en',['/account','/en/help','/en/privacy','/en/help#contact']],
+   ['/help','ja',['/account','/editor','/en/help','/privacy']],
+   ['/en/help','en',['/account','/editor','/help','/en/privacy']],
+   ['/privacy','ja',['/account','/editor','/en/privacy','/help#contact']],
+   ['/en/privacy','en',['/account','/editor','/privacy','/en/help#contact']],
+   ['/account','ja',['/editor','/help#login','/privacy','/help#contact']]
+  ]){
+   const page=await request(path);
+   assert.equal(page.status,200,path);
+   assert.match(page.headers.get('content-type'),/^text\/html/);
+   const html=await page.text();
+   assert.ok(html.includes(`<html lang="${lang}">`),path);
+   for(const link of links)assert.ok(html.includes(`href="${link}"`),`${path} → ${link}`);
+   if(path.endsWith('/help')){
+    assert.ok(html.includes('id="contact"'),path);
+    assert.ok(html.includes('data-support-contact'),path);
+    assert.ok(!html.includes('mailto:'),path);
+   }
+  }
   assert.equal((await request('/api/v1/health')).status,200);
   assert.equal((await (await request('/api/v1/account/google/status')).json()).enabled,false);
   const signup=await request('/api/v1/account/register',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:'preview-owner@example.test',password:'Synthetic preview password 102!'})});
@@ -88,12 +109,37 @@ test('the Render URL boots without provider keys and checkout waits for the publ
  }
 });
 
+test('the help pages show only the configured public contact and escape it as HTML',async()=>{
+ const root=await directory();
+ let app;
+ try{
+  const contact={THUMBNAIL_PUBLIC_OPERATOR:'工房 <&> "$&"',THUMBNAIL_SUPPORT_EMAIL:'help+preview@example.test'};
+  const env={...envFor(root),...contact};
+  assert.equal(readSupportContact({THUMBNAIL_SUPPORT_EMAIL:contact.THUMBNAIL_SUPPORT_EMAIL}),null);
+  assert.equal(readSupportContact({...contact,THUMBNAIL_SUPPORT_EMAIL:'help@example.test?bcc=other@example.test'}),null);
+  app=await startDeployment({env,listen:false});
+  const request=await listenForPreview(app,new URL(env.THUMBNAIL_ACCOUNT_ORIGIN).host);
+  for(const [path,label] of [['/help','運営者'],['/en/help','Operated by']]){
+   const html=await (await request(path)).text();
+   assert.ok(html.includes('href="mailto:help%2Bpreview@example.test">help+preview@example.test</a>'),path);
+   assert.ok(html.includes(label+' <strong>工房 &lt;&amp;&gt; &quot;$&amp;&quot;</strong>'),path);
+   assert.ok(!html.includes('data-support-contact'),path);
+   assert.ok(!html.includes(env.GOOGLE_OAUTH_CLIENT_SECRET),path);
+  }
+  const home=await (await request('/')).text();
+  assert.ok(!home.includes(contact.THUMBNAIL_SUPPORT_EMAIL));
+ }finally{
+  if(app)await app.close();
+  await cleanup(root);
+ }
+});
+
 test('a live WAL database backup restores accounts, Google identity, saved PNG and both ledgers without overwriting an existing destination',async()=>{
  const root=await directory(),source=join(root,'original.sqlite'),backup=join(root,'backup'),restored=join(root,'restored');let store;
  try{store=createAccountStore({filename:source});const user=store.resolveGoogleIdentity({subject:'synthetic-google-subject',email:'snapshot@example.test'});store.grant(user.id,3,'synthetic-source');const input={title:'Synthetic saved image'},job=store.begin(user.id,randomUUID(),input,1).job;store.complete(job,input.title,{apiVersion:'1',mode:'ai_complete',imageDataUrl:dataUrl(png(1536,864)),width:1536,height:864,generation_version:'ai-complete-0.16.0',limitations:[]});const order=store.billing.begin(user.id,randomUUID());store.billing.attach(order.id,'cs_test_BACKUP','https://checkout.stripe.com/c/pay/cs_test_BACKUP');store.billing.settle(order.id,{sessionId:'cs_test_BACKUP',paymentIntentId:'pi_BACKUP',paid:true});
  const before={credits:store.balance(user.id),test:store.billing.balance(user.id),history:store.history(user.id),ledger:store.billing.ledger(user.id)};const result=await backupAccounts({database:source,destination:backup});assert.equal(result.integrityVerified,true);assert.equal(result.credentialsIncluded,false);assert.deepEqual(store.balance(user.id),before.credits);await assert.rejects(()=>backupAccounts({database:source,destination:backup}),error=>error.code==='EEXIST');
- const restoredResult=await restoreAccounts({source:backup,destination:restored});assert.equal(restoredResult.restored,true);const migrated=createAccountStore({filename:runtimePaths({THUMBNAIL_DATA_DIR:restored}).accountDatabase});try{assert.deepEqual(migrated.balance(user.id),before.credits);assert.deepEqual(migrated.billing.balance(user.id),before.test);assert.deepEqual(migrated.history(user.id),before.history);assert.deepEqual(migrated.billing.ledger(user.id),before.ledger);assert.equal(migrated.googleIdentity(user.id).email,'snapshot@example.test');}finally{migrated.close();}
- await assert.rejects(()=>restoreAccounts({source:backup,destination:restored}),error=>error.code==='EEXIST');const bytes=await readFile(join(backup,'accounts.sqlite'));bytes[50]^=1;await writeFile(join(backup,'accounts.sqlite'),bytes);await assert.rejects(()=>restoreAccounts({source:backup,destination:join(root,'bad-restore')}),/hash mismatch/);await assert.rejects(()=>stat(join(root,'bad-restore')),error=>error.code==='ENOENT');
+ const restoredResult=await restoreAccounts({source:backup,journalPath:source+'.closures.sqlite',destination:restored});assert.equal(restoredResult.restored,true);const migrated=createAccountStore({filename:runtimePaths({THUMBNAIL_DATA_DIR:restored}).accountDatabase});try{assert.deepEqual(migrated.balance(user.id),before.credits);assert.deepEqual(migrated.billing.balance(user.id),before.test);assert.deepEqual(migrated.history(user.id),before.history);assert.deepEqual(migrated.billing.ledger(user.id),before.ledger);assert.equal(migrated.googleIdentity(user.id).email,'snapshot@example.test');}finally{migrated.close();}
+ await assert.rejects(()=>restoreAccounts({source:backup,journalPath:source+'.closures.sqlite',destination:restored}),error=>error.code==='EEXIST');const bytes=await readFile(join(backup,'accounts.sqlite'));bytes[50]^=1;await writeFile(join(backup,'accounts.sqlite'),bytes);await assert.rejects(()=>restoreAccounts({source:backup,journalPath:source+'.closures.sqlite',destination:join(root,'bad-restore')}),/hash mismatch/);await assert.rejects(()=>stat(join(root,'bad-restore')),error=>error.code==='ENOENT');
  }finally{store?.close();await cleanup(root);}
 });
 

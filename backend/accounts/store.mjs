@@ -6,13 +6,14 @@ import {ApiError} from '../../shared/contracts.mjs';
 import {isCompletePngDataUrl} from '../../shared/complete-images.mjs';
 import {decodePng} from '../scoring/png.mjs';
 import {createBillingStore} from '../billing/store.mjs';
+import {BACKUP_AGE_MS,DAY_MS,closureJournalPath,eraseAccountRows,openClosureJournal} from './closures.mjs';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const fail=(status,code,message)=>{throw new ApiError(status,code,message);};
 export function createAccountStore({filename,clock=()=>Date.now()}={}){
  if(!filename)throw Error('An account database path is required');
  if(filename!==':memory:')mkdirSync(dirname(filename),{recursive:true});
- const db=new DatabaseSync(filename);db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+ const db=new DatabaseSync(filename);db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON; PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,created_at INTEGER NOT NULL,available INTEGER NOT NULL DEFAULT 0 CHECK(available>=0),held INTEGER NOT NULL DEFAULT 0 CHECK(held>=0),used INTEGER NOT NULL DEFAULT 0 CHECK(used>=0),granted INTEGER NOT NULL DEFAULT 0 CHECK(granted>=0),CHECK(available+held+used=granted));
  CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id),expires_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS credit_ledger(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id),kind TEXT NOT NULL,quantity INTEGER NOT NULL,reference TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(user_id,kind,reference));
@@ -33,7 +34,23 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
   const restore=(result,index)=>{const image=images.find(row=>row.item_index===index);if(!image)fail(410,'PRODUCTION_DELETED','保存画像は削除されています。同じ生成を再実行していません。');return {...result,imageDataUrl:'data:image/png;base64,'+Buffer.from(image.png).toString('base64')};};
   return value.mode==='ai_complete_batch'?{...value,items:value.items.map((item,index)=>item.result?{...item,result:restore(item.result,index)}:item)}:restore(value,0);
  }
- return {close:()=>db.close(),balance,billing:createBillingStore({db,clock}),
+ const billing=createBillingStore({db,clock}),closures=openClosureJournal(closureJournalPath(filename));
+ function applyClosures(){
+  const ids=closures.rows().filter(row=>db.prepare('SELECT 1 FROM accounts WHERE id=?').get(row.account_id));
+  if(ids.length)transaction(()=>{for(const row of ids)eraseAccountRows(db,row.account_id);});
+ }
+ try{applyClosures();}catch(error){closures.close();db.close();throw error;}
+ return {close:()=>{closures.close();db.close();},balance,billing,
+  reconcileClosures(){applyClosures();closures.prune(clock()-BACKUP_AGE_MS-DAY_MS);},
+  closeAccount(userId){
+   return transaction(()=>{
+    const credits=balance(userId);
+    if(credits.held)fail(409,'CLOSE_ACCOUNT_PENDING','結果を確認中の生成があります。制作履歴かお問い合わせ欄をご確認ください。');
+    if(db.prepare("SELECT 1 FROM billing_test_orders WHERE user_id=? AND status IN ('open','pending','creating')").get(userId))fail(409,'CLOSE_ACCOUNT_PENDING','確認中のテスト注文があります。購入履歴かお問い合わせ欄をご確認ください。');
+    closures.record(userId,clock());
+    eraseAccountRows(db,userId);
+   });
+  },
   accountByEmail:email=>db.prepare('SELECT * FROM accounts WHERE email=?').get(email),
   account:userId=>publicAccount(db.prepare('SELECT * FROM accounts WHERE id=?').get(userId)),
   googleIdentity:userId=>db.prepare("SELECT email FROM account_identities WHERE user_id=? AND provider='google'").get(userId),

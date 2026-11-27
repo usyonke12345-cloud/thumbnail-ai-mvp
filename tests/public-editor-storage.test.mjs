@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 import {publicDraft,publicDraftSession,createPublicDraftSession,createAccountDraftSession} from '../frontend/editor-public-draft.js';
 import {freezeValidationA} from '../backend/validation-a.mjs';
 import {png,dataUrl} from './helpers/complete-png.mjs';
@@ -69,4 +71,61 @@ test('account drafts stay separate even on the same browser and never import the
  try{const first=createAccountDraftSession('11111111-1111-4111-8111-111111111111'),second=createAccountDraftSession('22222222-2222-4222-8222-222222222222');assert.equal(await first.load(),null);assert.equal(await second.load(),null);
  await first.save({...draft(),title:'最初のアカウントの下書き'});await second.save({...draft(),title:'別のアカウントの下書き'});assert.equal((await first.load()).title,'最初のアカウントの下書き');assert.equal((await second.load()).title,'別のアカウントの下書き');await second.clear();assert.equal(await second.load(),null);assert.equal((await first.load()).title,'最初のアカウントの下書き');assert.ok(fixture.events.every(row=>row.name.startsWith('thumbnail-account-draft-')));assert.deepEqual(fixture.records.get('thumbnail-photo-editor').get('current'),legacy);
  }finally{if(previous===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=previous;}
+});
+
+test('another open tab cannot restore a deleted draft with its old autosave',async()=>{
+ const fixture=indexedDbFixture(null),previous=globalThis.indexedDB;
+ globalThis.indexedDB=fixture.api;
+ try{
+  const accountId='11111111-1111-4111-8111-111111111111';
+  const currentTab=createAccountDraftSession(accountId);
+  const otherTab=createAccountDraftSession(accountId);
+  await currentTab.save(draft());
+  const oldDraft=await otherTab.load();
+  await currentTab.clear();
+  await assert.rejects(otherTab.save(oldDraft),{code:'DRAFT_CLEARED'});
+  assert.equal(await currentTab.load(),null);
+  await currentTab.save({...draft(),title:'新しい下書き'});
+  await assert.rejects(otherTab.clear(),{code:'DRAFT_CLEARED'});
+  assert.equal((await currentTab.load()).title,'新しい下書き');
+ }finally{
+  if(previous===undefined)delete globalThis.indexedDB;
+  else globalThis.indexedDB=previous;
+ }
+});
+
+test('the public clear button confirms, drains autosaves, and reloads only after a successful delete',async()=>{
+ const source=await readFile(new URL('../frontend/editor.js',import.meta.url),'utf8');
+ const start=source.indexOf("document.querySelector('#clear-draft').addEventListener('click'");
+ const handler=source.slice(start,source.indexOf('function downloadLocal',start));
+ const events=[];
+ let clear,consent=false,deleteError,release;
+ const button={disabled:false,addEventListener(type,callback){assert.equal(type,'click');clear=callback;}};
+ const workspace={disabled:false},message={textContent:''};
+ const nodes={'#clear-draft':button,'#editor-workspace':workspace,'#draft-delete-status':message};
+ const scope={
+  document:{querySelector:selector=>nodes[selector]},
+  window:{confirm:()=>consent,location:{reload:()=>events.push('reload')}},
+  restoring:false,
+  saveTimer:42,
+  saveQueue:new Promise(resolve=>{release=resolve;}),
+  clearTimeout:timer=>{assert.equal(timer,42);events.push('cancel pending save');},
+  async deleteDraft(){events.push('delete draft');if(deleteError)throw deleteError;}
+ };
+ runInNewContext(handler,scope);
+ await clear({currentTarget:button});
+ assert.deepEqual(events,[]);
+ consent=true;
+ deleteError=new Error('storage blocked');
+ const failed=clear({currentTarget:button});
+ assert.equal(workspace.disabled,true);
+ assert.deepEqual(events,['cancel pending save']);
+ release();
+ await failed;
+ assert.match(message.textContent,/削除できません/);
+ assert.equal(workspace.disabled,false);
+ assert.equal(button.disabled,false);
+ deleteError=null;
+ await clear({currentTarget:button});
+ assert.deepEqual(events,['cancel pending save','delete draft','cancel pending save','delete draft','reload']);
 });

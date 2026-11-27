@@ -34,12 +34,18 @@ Node.js 22.13以上。追加のnpm依存はない。接続中DBのファイル�
 
 ```text
 node scripts/account-backup.mjs backup --to /private/backups/backup-2026-11-26
-node scripts/account-backup.mjs restore --from /private/backups/backup-2026-11-26 --to /private/data-moved
+node scripts/account-backup.mjs restore --from /private/backups/backup-2026-11-26 --to /private/data-moved --journal /private/current-data/accounts/app.sqlite.closures.sqlite
 ```
 
 `backup --database /元の絶対パス/app.sqlite` で元DBを明示できる。指定がなければ実行環境の `THUMBNAIL_DATA_DIR`、未指定ならローカルの従来DBを使う。出力先の親ディレクトリーは事前に作り、出力先そのものは新しい名前にする。復元先も新しいデータルートでなければ拒否する。復元後は `THUMBNAIL_DATA_DIR=/private/data-moved` に切り替える。
 
 保存されるのは、アカウントID、Googleとの結び付き、ハッシュ化されたパスワード・セッション、実生成枠と台帳、生成受付、完成PNG、テスト注文・残高・通知台帳である。キー・Googleシークレット・参考ライブラリ・ブラウザー内の下書きや従来の比較アーカイブは含まれない。元写真は従来どおりDBに保存していない。参考ライブラリは別に、収集・保持・利用許諾の条件を確認して配置する。ブラウザーの下書きはoriginに結び付くため、別ドメインへ自動移転しない。
+
+公開テスト用の起動では、`THUMBNAIL_DATA_DIR/account-backups` にUTC日単位で整合したSQLiteバックアップを作る。起動時と1時間ごとの処理で確認し、作成から30日以上経過した自動バックアップを削除する。別途作る手動バックアップにも、保管先で同じ有効期限を適用する。現行のRender設定では、バックアップも同じ永続ディスクに保存する。ディスク全体の喪失に備える別の保管先は未設定。 [Renderの永続ディスク](https://render.com/docs/disks#disk-snapshots)
+
+完了した退会は、照合用IDと時刻をデータベースとは別の `accounts/app.sqlite.closures.sqlite` に記録する。移行・復元時は元サービスの書き込みを停止し、**最新の退会照合ファイル**を `--journal` で指定する。復元先には照合ファイルを複製し、退会済みのデータを消去してから整合性を確認する。30日より古いバックアップは復元できない。この運用を守るため、DB復旧にはRenderディスク全体の巻き戻しを使わない。
+
+退会画面はログイン中のアカウントに表示する。確認語を送信し、生成やテスト決済の受付が確定済みなら、アカウント、連携情報、セッション、制作データとテスト取引データを同じDB操作で消去する。取引記録を保存する本番販売への対応は、本番の注文台帳と正式な販売条件が決まってから行う。
 
 **実際に切り替える時**は、旧アプリへの新しい生成・購入を止め、処理中の受付を照合してから最終バックアップを取る。新サーバーへ復元し、キー・Google設定・Stripe通知先を確認した後、DNSまたはルーティングを切り替える。短い停止時間を設け、両方で書き込まない。旧サーバーは確認が終わるまで保持する。同じドメインを使えば利用者のURL変更を避けやすい。複数台での同時稼働へ拡大する場合は、共有DBと画像保存の設計変更が別途必要になる。
 

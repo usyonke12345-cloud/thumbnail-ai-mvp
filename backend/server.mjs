@@ -18,10 +18,14 @@ import {freezeValidationA,checkValidationARequest} from './validation-a.mjs';
 import {referenceStore} from './references/store.mjs';
 import {youtubeApiKey} from './references/settings.mjs';
 import {prepareCompleteReferences} from './references/selection.mjs';
+import {readSupportContact,renderSupportContact} from './support-contact.mjs';
 const assets=new Map([['/complete-gallery.js',['complete-gallery.js','text/javascript; charset=utf-8']],['/complete-gallery-model.js',['complete-gallery-model.js','text/javascript; charset=utf-8']],['/complete-gallery-store.js',['complete-gallery-store.js','text/javascript; charset=utf-8']],['/review', ['review.html','text/html; charset=utf-8']],['/review.js',['review.js','text/javascript; charset=utf-8']],['/comparison-model.js',['comparison-model.js','text/javascript; charset=utf-8']],['/comparison-store.js',['comparison-store.js','text/javascript; charset=utf-8']],["/editor-draft.js",["editor-draft.js","text/javascript; charset=utf-8"]],['/editor',['editor.html','text/html; charset=utf-8']],['/editor.js',['editor.js','text/javascript; charset=utf-8']],['/editor-layout.js',['editor-layout.js','text/javascript; charset=utf-8']],['/', ['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/references',['references.html','text/html; charset=utf-8']],['/references.js',['references.js','text/javascript; charset=utf-8']]]);
 assets.set('/demo',['layout-demo.html','text/html; charset=utf-8']);
 assets.set('/en',['index.en.html','text/html; charset=utf-8']);
 assets.set('/en/',['index.en.html','text/html; charset=utf-8']);
+for(const [route,file] of [['/help','help.html'],['/en/help','help.en.html'],['/privacy','privacy.html'],['/en/privacy','privacy.en.html']]){
+  assets.set(route,[file,'text/html; charset=utf-8']);
+}
 assets.set('/landing.css',['landing.css','text/css; charset=utf-8']);
 assets.set('/editor.css',['editor.css','text/css; charset=utf-8']);
 assets.set('/editor-shell.js',['editor-shell.js','text/javascript; charset=utf-8']);
@@ -48,7 +52,7 @@ assets.set('/shared/complete-designs.mjs',['../shared/complete-designs.mjs','tex
 assets.set('/shared/complete-images.mjs',['../shared/complete-images.mjs','text/javascript; charset=utf-8']);
 assets.set('/shared/thumbnail-references.mjs',['../shared/thumbnail-references.mjs','text/javascript; charset=utf-8']);
 for(const path of ['reference-library.html','reference-library.js','editor-references.js'])assets.set(path.endsWith('.html')?'/reference-library':'/'+path,[path,path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8']);
-export function makeServer({complete=generateComplete,batchComplete=generateCompleteBatch,referenceLibrary=referenceStore,referenceClock=()=>new Date(),googleLoginFactory=accounts=>createGoogleLogin({accounts}),billingFactory=accounts=>createBillingService({accounts}),accounts=process.env.THUMBNAIL_ACCOUNTS_ENABLED==='true'?createAccountService({origin:process.env.THUMBNAIL_ACCOUNT_ORIGIN,allowLocalDevelopment:process.env.THUMBNAIL_ALLOW_LOCAL_DEV==='true'}):null}={}) {
+export function makeServer({complete=generateComplete,batchComplete=generateCompleteBatch,referenceLibrary=referenceStore,referenceClock=()=>new Date(),googleLoginFactory=accounts=>createGoogleLogin({accounts}),billingFactory=accounts=>createBillingService({accounts}),supportContact=readSupportContact(process.env),accounts=process.env.THUMBNAIL_ACCOUNTS_ENABLED==='true'?createAccountService({origin:process.env.THUMBNAIL_ACCOUNT_ORIGIN,allowLocalDevelopment:process.env.THUMBNAIL_ALLOW_LOCAL_DEV==='true'}):null}={}) {
   let googleLogin,billing;
   const server=createServer(async(req,res)=> {
     const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
@@ -70,7 +74,8 @@ export function makeServer({complete=generateComplete,batchComplete=generateComp
       if(req.method==='GET'&&/^\/api\/v1\/reference-library\/thumbnail\/[A-Za-z0-9_-]{11}$/.test(path)){const image=await referenceLibrary.thumbnail(path.split('/').at(-1));res.writeHead(200,{'Content-Type':image.mimeType,'Content-Length':image.bytes.length,'X-Thumbnail-SHA256':image.sha256,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});return res.end(image.bytes);}
       if(req.method==='GET' && assets.has(path)) {
         const [file,mime]=assets.get(path), content=await readFile(new URL(`../frontend/${file}`,import.meta.url));
-        res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',...(accounts&&['/editor','/account'].includes(path)?{'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'same-origin'}:{})});return res.end(content);
+        const page=path==='/help'||path==='/en/help'?renderSupportContact(content.toString('utf8'),supportContact,path==='/en/help'?'en':'ja'):content;
+        res.writeHead(200,{'Content-Type':mime,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',...(accounts&&['/editor','/account'].includes(path)?{'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'same-origin'}:{})});return res.end(page);
       }
       if(!['/api/v1/thumbnails','/api/v1/complete-thumbnail','/api/v1/complete-thumbnail-batch','/api/v1/complete-diagnostics','/api/v1/validation-a/freeze','/api/v1/reference-library/collect','/api/v1/reference-library/observe','/api/v1/reference-library/preview'].includes(path)) return send(404,{error:{code:'NOT_FOUND',message:'ページがありません。'}});
       if(req.method!=='POST') {res.setHeader('Allow','POST');return send(405,{error:{code:'METHOD_NOT_ALLOWED',message:'POSTを使用してください。'}});}

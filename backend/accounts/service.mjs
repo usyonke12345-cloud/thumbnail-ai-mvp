@@ -33,9 +33,16 @@ export function createAccountService({origin,store=createAccountStore({filename:
    if(!/^[^\s@\u0000-\u001f]+@[^\s@\u0000-\u001f]+\.[^\s@\u0000-\u001f]+$/.test(email)||[...password].length>128||(register?[...password].length<15:!password.length))error(400,'INVALID_ACCOUNT','メールアドレスと15〜128文字のパスワードを入力してください。');
    const ip=req.socket.remoteAddress??'unknown';store.rate(digest('ip:'+ip),30,60*1000);store.rate(digest((register?'signup:':'login:')+email),register?5:10,15*60*1000);if(register)store.rate(digest('signup-ip:'+ip),5,60*60*1000);
    if(passwordOperations>=2)error(429,'AUTH_RATE_LIMIT','処理中です。少し待ってからお試しください。');passwordOperations++;
-   try{let user;if(register){user=store.create(email,await hashPassword(password));}else{const row=store.accountByEmail(email),stored=row?.password_hash?.startsWith('scrypt-')?row.password_hash:DUMMY_PASSWORD;const match=await verify(password,stored);if(!row||!match)error(401,'LOGIN_FAILED','メールアドレスまたはパスワードが違います。');user=store.account(row.id);}return setSession(req,res,user);}finally{passwordOperations--;}
+   try{let user;if(register){user=store.create(email,await hashPassword(password));}else{const row=store.accountByEmail(email),stored=row?.password_hash?.startsWith('scrypt-')?row.password_hash:DUMMY_PASSWORD;const match=await verify(password,stored);user=match&&row?store.account(row.id):null;if(!user)error(401,'LOGIN_FAILED','メールアドレスまたはパスワードが違います。');}return setSession(req,res,user);}finally{passwordOperations--;}
   },
   logout(req,res){requireUser(req,true);const raw=token(req);store.removeSession(digest(raw));res.setHeader('Set-Cookie',`${cookieName}=; Max-Age=0; ${cookieOptions}`);return {ok:true};},
+  closeAccount(req,res,body){
+   const user=requireUser(req,true);
+   if(!body||Array.isArray(body)||Object.keys(body).length!==1||body.confirmation!=='退会')error(400,'CLOSE_ACCOUNT_CONFIRMATION','確認欄に「退会」と入力してください。');
+   store.closeAccount(user.id);
+   res.setHeader('Set-Cookie',`${cookieName}=; Max-Age=0; ${cookieOptions}`);
+   return {ok:true};
+  },
   async generation(req,body,count,run){const user=requireUser(req,true);store.recoverStale();const started=store.begin(user.id,req.headers['idempotency-key'],body,count);if(started.replay)return store.replay(started.job);
    try{const response=await run();const accountGeneration=store.complete(started.job,body.title,response);return {...response,accountGeneration};}catch(failure){store.fail(started.job,failure);throw failure;}
   }

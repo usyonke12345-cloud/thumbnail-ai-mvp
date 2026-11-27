@@ -23,6 +23,7 @@ export async function accountRoutes({req,res,path,accounts,googleLogin,send}){
   return true;
  }
  const user=accounts.requireUser(req,req.method!=='GET');
+ if(path==='/api/v1/account/close'&&req.method==='POST'){send(200,accounts.closeAccount(req,res,await readAccountJson(req)));return true;}
  if(path==='/api/v1/account/productions'&&req.method==='GET'){accounts.store.recoverStale();send(200,accounts.store.history(user.id));return true;}
  const match=path.match(/^\/api\/v1\/account\/productions\/([a-f0-9-]{36})(\/image)?$/);
  if(match&&req.method==='GET'&&match[2]){const bytes=accounts.store.image(user.id,match[1]);if(!bytes)throw new ApiError(404,'NOT_FOUND','制作画像がありません。');res.writeHead(200,{'Content-Type':'image/png','Content-Length':bytes.length,'Content-Disposition':`inline; filename="thumbnail-${match[1]}.png"`,'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'no-store'});res.end(bytes);return true;}

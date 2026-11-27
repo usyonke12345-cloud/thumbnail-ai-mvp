@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="サムネ工房で選んだ写真、完成画像、ログイン情報の取り扱いについて。">
+  <title>データの取り扱い｜サムネ工房</title>
+  <link rel="stylesheet" href="/landing.css">
+</head>
+<body class="info-page">
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <a class="brand" href="/?lang=ja"><span class="brand-mark" aria-hidden="true"><i></i><b></b></span><span class="brand-text"><span class="brand-name">サムネ工房</span><span class="brand-reading" lang="en">SAMUNE KOBO</span></span></a>
+    <nav class="language-switch" aria-label="表示言語"><a href="/privacy" lang="ja" hreflang="ja" aria-current="page">日本語</a><a href="/en/privacy" lang="en" hreflang="en">English</a></nav>
+    <a class="button button-small" href="/editor">エディターを開く</a>
+  </header>
+  <main id="main" class="section-wrap">
+    <h1>データの取り扱い</h1>
+    <p class="info-intro">プレビューで使う情報と、画像生成を有効にしたときの送信先をご案内します。</p>
+    <div class="info-sections">
+      <section id="draft"><h2>元写真と下書き</h2><p>選んだ写真や入力した内容は、作業を再開できるよう、このブラウザーの下書きに保存されます。画像生成が使える環境で生成を確定したときは、選んだ写真、動画タイトル、動画内容、仕上がりの指定などをOpenAIに送ります。使う写真は、ご自身が利用できるものを選んでください。</p></section>
+      <section id="creations"><h2>完成画像と制作履歴</h2><p>ログイン中に生成した完成画像は、本人が後から見たり保存したりできるよう、アカウントの制作履歴に保存されます。元写真のファイルをアカウントのデータベースに保存する仕組みはありません。</p><p>完成画像は、制作履歴から個別に削除できます。編集の下書きは、エディター下部の「このブラウザーの下書き」を開き、「下書きを削除する」から消去できます。</p></section>
+      <section id="account"><h2>アカウントとテスト決済</h2><p>ログイン、制作履歴の管理、生成枠の管理に、メールアドレス、ログイン状態、生成の受付や残高の記録を使います。Googleログインを使うと、Googleから連携に必要なメールアドレスとアカウント識別情報を受け取ります。</p><p>テスト決済のカード入力はStripeの画面で行います。サムネ工房には、決済確認のための注文情報やStripeの識別子が保存されます。</p></section>
+      <section id="retention">
+        <h2>退会と保存期間</h2>
+        <p><a href="/account#account-close">アカウント画面</a>で退会できます。退会が確定するとログイン・生成・購入を停止し、登録情報、Google連携、制作履歴と完成画像を稼働中のデータベースから7日以内に削除します。必要なPNGは事前に保存してください。処理中の生成やテスト注文がある場合は、先に状況を確認してください。</p>
+        <p>復旧用のデータベースバックアップは毎日作成し、作成から30日で自動削除します。バックアップから復元するときは、サービス再開前に退会済みのデータを削除します。</p>
+        <p>端末にある下書きは、使ったブラウザーごとにエディターから削除してください。本番販売を開始する場合、税務や返金対応に必要な取引記録の保持期間と、未使用の有料生成枠の扱いは販売前に案内します。</p>
+      </section>
+      <section id="contact"><h2>データに関するお問い合わせ</h2><p>写真やアカウント情報の取り扱いについては、<a href="/help#contact">ヘルプのお問い合わせ欄</a>をご覧ください。</p></section>
+    </div>
+  </main>
+  <footer class="site-footer section-wrap">
+    <nav class="footer-links" aria-label="サイト情報"><a href="/?lang=ja">ホーム</a><a href="/account">アカウント</a><a href="/help">ヘルプ</a></nav>
+    <small>© 2026 サムネ工房</small>
+  </footer>
+</body>
+</html>

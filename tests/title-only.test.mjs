@@ -44,5 +44,7 @@ test('headline input is optional and hidden by default, while explicitly restore
  const start=source.indexOf('function updateHeadlineControls()'),end=source.indexOf('const designGuide=',start),nodes={'#ai-headline-mode':{value:'auto'},'#manual-headline-control':{},'#ai-advanced-headline':{open:false},'#headline-mode-description':{}},headline={value:'Restored manual wording',disabled:false};
  const scope={document:{querySelector:id=>nodes[id]},headline};vm.runInNewContext(source.slice(start,end),scope);scope.updateHeadlineControls();assert.equal(headline.disabled,true);assert.equal(nodes['#manual-headline-control'].hidden,true);assert.equal(headline.value,'Restored manual wording');
  nodes['#ai-headline-mode'].value='manual';scope.updateHeadlineControls();assert.equal(headline.disabled,false);assert.equal(nodes['#manual-headline-control'].hidden,false);assert.equal(nodes['#ai-advanced-headline'].open,true);
- assert.match(source,/finally\{restoring=false;updateHeadlineControls\(\)/);assert.match(source,/addEventListener\('change',\(\)=>\{updateHeadlineControls\(\);scheduleDraft\(\);\}\)/);
+ const restore=source.slice(source.indexOf('async function restoreDraft()'),source.indexOf("document.querySelector('#clear-draft').addEventListener('click'"));
+ assert.match(restore,/finally\{[^\n]*updateHeadlineControls\(\)/);
+ assert.match(source,/addEventListener\('change',\(\)=>\{updateHeadlineControls\(\);scheduleDraft\(\);\}\)/);
 });

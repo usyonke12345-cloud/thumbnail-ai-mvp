@@ -50,7 +50,7 @@
 <label>一度に作る枚数<select id="ai-generation-count"><option value="1">1案を作る</option><option value="3">3案を作る（3枚分）</option></select></label>
 <p class="field-hint">1案は1枚分、3案は3枚分の生成枠を使います。</p>
 <div id="editor-active-settings" aria-live="polite" hidden></div>
-<details class="editor-disclosure send-details"><summary>送信内容・料金について</summary><p>メインと追加で選んだ写真すべて・タイトル・任意の動画内容・仕上がりのイメージ・見出しの指定・修正元の完成画像・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像をOpenAIへ送り、選んだ枚数を有料で生成することを確認しました</p><p id="ai-count-description">自動設定の3案は、自然な写真・余白のある上品な誌面・見どころが伝わる明快なデザインを依頼します。写真の寄り方や組み合わせ、字体、文字の色・図形を変え、共通のイメージと加工範囲を守ります。手動の字体・構図は優先します。生成に失敗した案も料金が発生する場合があります。</p><p>写真・入力内容・完成画像の下書きを、このブラウザ内に自動保存します。AI完成画像ボタンを使う場合は、確認後に写真と入力内容をOpenAIへ送信し、API料金が発生します。利用できる写真を選んでください。共有PCでは保存済み素材に注意してください。</p><p>人物は元写真に写っている人だけを使うよう指示します。AI編集で文字・顔・背景が変わる場合があるため、完成画像をご確認ください。</p></details>
+<details class="editor-disclosure send-details"><summary>送信内容・料金について</summary><p>メインと追加で選んだ写真すべて・タイトル・任意の動画内容・仕上がりのイメージ・見出しの指定・修正元の完成画像・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像をOpenAIへ送り、選んだ枚数を有料で生成することを確認しました</p><p id="ai-count-description">自動設定の3案は、自然な写真・余白のある上品な誌面・見どころが伝わる明快なデザインを依頼します。写真の寄り方や組み合わせ、字体、文字の色・図形を変え、共通のイメージと加工範囲を守ります。手動の字体・構図は優先します。生成に失敗した案も料金が発生する場合があります。</p><p>写真・入力内容・完成画像の下書きを、このブラウザ内に自動保存します。AI完成画像ボタンを使う場合は、確認後に写真と入力内容をOpenAIへ送信し、API料金が発生します。利用できる写真を選んでください。共有PCでは保存済み素材に注意してください。</p><p>人物は元写真に写っている人だけを使うよう指示します。AI編集で文字・顔・背景が変わる場合があるため、完成画像をご確認ください。</p><p><a href="/privacy">写真・制作履歴の取り扱い</a> · <a href="/help#create">作成のヘルプ</a></p></details>
 <label class="consent-line"><input id="ai-consent" type="checkbox"><span>写真・入力内容などをOpenAIへ送り、有料で生成することを確認しました。</span></label>
 <div class="generation-actions"><button id="ai-complete" type="button">1枚を生成（有料）</button></div>
 <p class="generation-caution">失敗や期限超過でもAPI料金が発生する場合があります。</p>
@@ -63,9 +63,15 @@
 </section>
 </div>
 <section id="creation-history" class="editor-card creation-history" aria-label="過去の制作履歴"><h2>過去の制作履歴</h2></section>
+<details id="draft-controls" class="below-editor">
+  <summary>このブラウザーの下書き</summary>
+  <p class="field-hint">作業中の写真、入力内容、完成画像の下書きコピーを消去できます。</p>
+  <button id="clear-draft" type="button">下書きを削除する</button>
+  <p id="draft-delete-status" class="field-hint" role="status"></p>
+</details>
 <div id="editor-internal-tools" hidden inert>
 <section id="complete-comparison"></section><section id="editor-tools"></section><section id="validation-a"></section><section id="editor-references"></section>
-<div id="attempt-export-actions"></div><section id="attempt-history"></section><button id="clear-draft" type="button">保存データを削除</button>
+<div id="attempt-export-actions"></div><section id="attempt-history"></section>
 <details><summary>過去の評価を使う</summary><fieldset id="generation-feedback" aria-label="次の生成に反映する評価メモ" style="border:0;padding:0"></fieldset></details>
 <details id="manual-editor-options"><summary>写真と文字を自分で編集する（無料）</summary>
 <p>ここでの配置・文字編集・PNG保存は無料です。AI生成時の構成・字体とは別に調整できます。文字を入れる場合は、上の「サムネ内の文字を自分で指定する」から見出しを入力してください。</p>

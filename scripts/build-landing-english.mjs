@@ -101,13 +101,18 @@ const copy=[
  ['3案では、何が変わりますか？','What changes between the three options?'],
  ['同じ素材と希望する雰囲気から、写真を生かす案、余白を生かす案、見どころを強調する案の3方向を依頼します。字体・配色・写真の見せ方を変える指示ですが、希望や素材によって仕上がりの差は変わります。','The same source photos and brief are used to request three directions: natural, editorial, and message-led. The instructions vary typography, color, and photographic composition. How different the results look depends on your preferences and source material.'],
  ['写真は、どこへ送られますか？','Where are my photos sent?'],
- ['生成時に、選んだ写真とタイトル・動画内容・見出しなどをOpenAIへ送信します。エディターで送信内容を確認してから生成してください。公開版での保存期間と削除方法は、提供開始までにご案内します。','When you generate an image, the selected photos, title, video description, headline, and related inputs are sent to OpenAI. Review the inputs in the editor before confirming generation. Storage periods and deletion options for the public service will be explained before launch.'],
+ ['画像生成が有効な環境では、生成を確定すると、選んだ写真や動画の情報がOpenAIへ送信されます。','When image generation is available, confirming a generation sends the selected photos and video details to OpenAI.'],
+ ['href="/privacy">保存先と削除方法を見る','href="/en/privacy">See how data is stored and deleted'],
  ['このページの画像は、サービスで作ったものですか？','Were the images on this page made with the service?'],
  ['掲載画像は、AIで作成した風景素材に文字を配置した紹介用デザインです。実際のサービスの出力ではありません。自分の写真や動画内容に合うかは、エディターで作成した完成画像でご確認ください。','These are illustrative designs with text placed over AI-created scenery. They are not actual outputs from the service. To judge how well it fits your photos and video, review a finished image created in the editor.'],
  ['次の動画の顔を、<br class="mobile-break">つくろう。','Create the face<br class="mobile-break">of your next video.'],
  ['手元の写真と、伝えたいことから。','Start with your photos and the story you want to tell.'],
- ['現在は開発プレビューです。登録・購入機能は準備中です。','This is a development preview. Account registration and purchases are coming later.'],
- ['写真から、伝わる一枚へ。','Your photos. A story worth sharing.']
+ ['現在は開発プレビューです。正式な販売開始は準備中です。','This is a development preview. Sales have yet to open.'],
+ ['サイト情報','Site information'],
+ ['ログイン・アカウント','Log in or manage account'],
+ ['href="/help">ヘルプ','href="/en/help">Help'],
+ ['href="/privacy">データの取り扱い','href="/en/privacy">Data handling'],
+ ['href="/help#contact">お問い合わせ','href="/en/help#contact">Contact']
 ];
 for(const [ja]of copy)if(!source.includes(ja))throw new Error('Translation source changed: '+ja);
 let english=source.replace('<html lang="ja">','<html lang="en">');

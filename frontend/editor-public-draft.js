@@ -33,17 +33,48 @@ async function operation(mode,action,name){const db=await database(name);try{ret
  tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??new Error('公開用の下書きを保存できません。'));
  action(tx.objectStore('draft'),value=>result=value);
 });}finally{db.close();}}
-function draftStorage(name){const operationFor=(mode,action)=>operation(mode,action,name);return {
- load:()=>operationFor('readonly',(store,set)=>{store.get('current').onsuccess=event=>set(event.target.result);}),
- initialized:()=>operationFor('readonly',(store,set)=>{store.get('initialized').onsuccess=event=>set(event.target.result===true);}),
- initialize:value=>operationFor('readwrite',(store,set)=>{
-  // Recheck in the transaction so another public tab's edits are not replaced.
-  store.get('current').onsuccess=event=>{const existing=event.target.result;if(existing){set(existing);store.put(true,'initialized');return;}
-   store.get('initialized').onsuccess=ready=>{if(ready.target.result!==true&&value){store.put(value,'current');set(value);}else set(null);store.put(true,'initialized');};
-  };
- }),
- save:value=>operationFor('readwrite',store=>{store.put(value,'current');store.put(true,'initialized');}),
- clear:()=>operationFor('readwrite',store=>{store.delete('current');store.put(true,'initialized');})
-};}
+function draftStorage(name){
+ const operationFor=(mode,action)=>operation(mode,action,name);
+ let seenClearVersion;
+ // The check and write must share a transaction with deletion. A tab holding
+ // an older draft cannot write it back after a different tab has cleared it.
+ async function writeCurrent(update){
+  const version=await operationFor('readwrite',(store,set)=>{
+   store.get('clearVersion').onsuccess=event=>{
+    const currentVersion=event.target.result??0;
+    if(seenClearVersion!==undefined&&currentVersion!==seenClearVersion){set(null);return;}
+    set(update(store,currentVersion));
+    store.put(true,'initialized');
+   };
+  });
+  if(version===null)throw Object.assign(new Error('別のタブで下書きが削除されました。このタブを再読み込みしてください。'),{code:'DRAFT_CLEARED'});
+  seenClearVersion=version;
+ }
+ return {
+  load:async()=>{
+   const {value,version}=await operationFor('readonly',(store,set)=>{
+    store.get('clearVersion').onsuccess=event=>{
+     const version=event.target.result??0;
+     store.get('current').onsuccess=record=>set({value:record.target.result,version});
+    };
+   });
+   seenClearVersion=version;
+   return value;
+  },
+  initialized:()=>operationFor('readonly',(store,set)=>{store.get('initialized').onsuccess=event=>set(event.target.result===true);}),
+  initialize:value=>operationFor('readwrite',(store,set)=>{
+   // Recheck in the transaction so another public tab's edits are not replaced.
+   store.get('current').onsuccess=event=>{const existing=event.target.result;if(existing){set(existing);store.put(true,'initialized');return;}
+    store.get('initialized').onsuccess=ready=>{if(ready.target.result!==true&&value){store.put(value,'current');set(value);}else set(null);store.put(true,'initialized');};
+   };
+  }),
+  save:value=>writeCurrent((store,version)=>{store.put(value,'current');return version;}),
+  clear:()=>writeCurrent((store,version)=>{
+   store.delete('current');
+   store.put(version+1,'clearVersion');
+   return version+1;
+  })
+ };
+}
 export const publicDraftSession=createPublicDraftSession({storage:draftStorage('thumbnail-public-photo-editor')});
 export function createAccountDraftSession(userId){if(!/^[a-f0-9-]{36}$/.test(userId))throw Error('ログイン状態を確認してください。');return createPublicDraftSession({storage:draftStorage('thumbnail-account-draft-'+userId),readLegacy:async()=>null});}
