@@ -9,11 +9,10 @@ import {prepareCompleteReferences} from '../references/selection.mjs';
 import {referenceContextText} from '../../shared/thumbnail-references.mjs';
 import {sourcePhotoInputs} from '../../shared/multi-photo.mjs';
 import {batchArtDirection} from './complete-batch-directions.mjs';
-// 0.16 records the move to GPT Image 2.6 Sunburst for every input mode.
-// Older saved images retain their original versions; prompts remain unchanged.
-export const COMPLETE_GENERATION_VERSION='ai-complete-0.16.0';
-export const MULTI_COMPLETE_GENERATION_VERSION='ai-complete-0.16.1';
-export const completeGenerationVersion=input=>batchArtDirection(input)?.generationVersion??(input.referenceMode==='required'?'ai-complete-0.16.3':input.additionalImageDataUrls?.length===3?'ai-complete-0.16.2':input.additionalImageDataUrls?.length?MULTI_COMPLETE_GENERATION_VERSION:COMPLETE_GENERATION_VERSION);
+// 0.17 applies the current request's language and script to the headline.
+export const COMPLETE_GENERATION_VERSION='ai-complete-0.17.0';
+export const MULTI_COMPLETE_GENERATION_VERSION='ai-complete-0.17.1';
+export const completeGenerationVersion=input=>batchArtDirection(input)?.generationVersion??(input.referenceMode==='required'?'ai-complete-0.17.3':input.additionalImageDataUrls?.length===3?'ai-complete-0.17.2':input.additionalImageDataUrls?.length?MULTI_COMPLETE_GENERATION_VERSION:COMPLETE_GENERATION_VERSION);
 export function validateComplete(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['title','brief','headline','headlineMode','design','visualIntent','imageDataUrl','additionalImageDataUrls','consent','composition','revision','feedback','referenceMode'].includes(k)))throw new ApiError(400,'INVALID_INPUT','完成画像の入力形式が不正です。');
  if(value.consent!==true)throw new ApiError(400,'CONSENT_REQUIRED','写真のAPI送信と有料生成を確認してください。');

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-const source=await readFile(new URL('../frontend/editor-shell.js',import.meta.url),'utf8');
+import {COMPLETE_STYLE_STARTERS} from '../shared/complete-designs.mjs';
+const source=(await readFile(new URL('../frontend/editor-shell.js',import.meta.url),'utf8')).replace("import {COMPLETE_STYLE_STARTERS} from '../shared/complete-designs.mjs';",'');
 
 function app(){
  class Node{
@@ -23,7 +24,7 @@ function app(){
  nodes['#editor-settings'].append(nodes['#ai-advanced-headline'],nodes['#ai-advanced-design'],nodes['#generation-feedback']);
  generation.append(nodes['#export-generation-attempts']);let externalCalls=0;
  const scope={document:{querySelector:key=>nodes[key]??null,createElement:tag=>new Node(tag)},MutationObserver:class{constructor(callback){this.callback=callback;}observe(){}},fetch(){externalCalls++;throw Error('The view must not request anything');},localStorage:{getItem(){throw Error('The view must not read stored records');},setItem(){throw Error('The view must not write stored records');}}};
- runInNewContext(source,scope);
+ runInNewContext(source,Object.assign(scope,{COMPLETE_STYLE_STARTERS}));
  return {nodes,diagnostics,validation,refresh:()=>scope.refreshEditorShell(),node:tag=>new Node(tag),externalCalls:()=>externalCalls};
 }
 

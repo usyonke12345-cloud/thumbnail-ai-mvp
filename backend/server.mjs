@@ -35,6 +35,7 @@ assets.set('/google-signin-logo.png',['assets/auth/google-g.png','image/png']);
 for(const file of ['editor-dev.js','multi-photo-dev.js','creation-history.js','editor-session-storage.js','editor-public-draft.js','account-client.js','account-history.js','account.js','account-google.js','account-billing.js','account.css'])assets.set('/'+file,[file,file.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8']);
 assets.set('/landing.js',['landing.js','text/javascript; charset=utf-8']);
 assets.set('/landing-coast.png',['assets/landing/coast.png','image/png']);
+assets.set('/studio-coast.jpg',['assets/landing/studio-coast.jpg','image/jpeg']);
 assets.set('/complete-png-transfer.js',['complete-png-transfer.js','text/javascript; charset=utf-8']);
 assets.set('/feedback-memory.js',['feedback-memory.js','text/javascript; charset=utf-8']);
 assets.set('/validation-a.js',['validation-a.js','text/javascript; charset=utf-8']);

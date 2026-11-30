@@ -18,7 +18,10 @@
     <h1>Data handling</h1>
     <p class="info-intro">Here is what the preview uses and what is sent when image generation is enabled.</p>
     <div class="info-sections">
-      <section id="draft"><h2>Source photos and drafts</h2><p>The photos and details you enter are saved as a draft in this browser so you can resume your work. When image generation is available and you confirm a request, the selected photos, video title, video description, and related instructions are sent to OpenAI. Choose photos you have permission to use.</p></section>
+      <section id="draft"><h2>Source photos and drafts</h2>
+        <p>The photos and details you enter are saved as a draft in this browser so you can resume your work.</p>
+        <p>When you confirm a generation request, the Samune Kobo API receives your selected photos, video title, video description, and design instructions, then sends them to an external image generation service. Choose photos you have permission to use.</p>
+      </section>
       <section id="creations"><h2>Finished images and creation history</h2><p>Images generated while signed in are saved to your account’s creation history so you can view and download them later. Source photo files are kept out of the account database.</p><p>You can delete images individually from your history. To clear your draft, open “このブラウザーの下書き” (Draft in this browser) at the bottom of the editor and choose “下書きを削除する” (Delete draft).</p></section>
       <section id="account"><h2>Account information and test payments</h2><p>We use your email address, sign-in state, generation records, and balance records to manage your account, creation history, and credits. If you sign in with Google, we receive your email address and the account identifier needed to link your account.</p><p>Card details for test payments are entered on Stripe’s checkout page. The service stores order information and Stripe identifiers used to confirm payment status.</p></section>
       <section id="retention">

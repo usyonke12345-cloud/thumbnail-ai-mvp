@@ -588,7 +588,8 @@
                           "generation_version": {
                             "enum": [
                               "ai-complete-0.11.0",
-                              "ai-complete-0.16.1"
+                              "ai-complete-0.16.1",
+                              "ai-complete-0.17.1"
                             ]
                           }
                         }
@@ -610,7 +611,8 @@
                               "ai-complete-0.12.0",
                               "ai-complete-0.12.1",
                               "ai-complete-0.14.0",
-                              "ai-complete-0.16.3"
+                              "ai-complete-0.16.3",
+                              "ai-complete-0.17.3"
                             ]
                           }
                         }
@@ -639,7 +641,8 @@
                           "generation_version": {
                             "enum": [
                               "ai-complete-0.13.0",
-                              "ai-complete-0.16.2"
+                              "ai-complete-0.16.2",
+                              "ai-complete-0.17.2"
                             ]
                           }
                         }
@@ -1363,7 +1366,7 @@
     "/api/v1/complete-thumbnail-batch": {
       "post": {
         "summary": "Opt-in paid complete thumbnail from one to four photographs",
-        "description": "Create exactly three independent complete PNG variants concurrently, reserving three manual image attempts atomically. JSON at most 36MiB. The same source photos, title, atmosphere, manual wording and feedback are preserved. Automatic concepts vary photographic crop/arrangement, letterforms, graphic palette, spacing and auto-headline approach: natural, editorial and message-led. Explicit manual design/placement and revision scope take priority. Successful generation_version values ai-complete-0.16.0-natural, ai-complete-0.16.0-editorial and ai-complete-0.16.0-message record the requested concepts, not measured output styles. One-image generation records ai-complete-0.16.0 (single), 0.16.1 (two/three photos), 0.16.2 (four photos) or 0.16.3 (required references). All complete generation uses gpt-image-2.6-sunburst at medium quality, 1536x864 PNG. Older saved results retain their versions. Returns successes and failures individually with no retry. X-Validation-A-Case is rejected before provider dispatch. Response structure is unchanged.",
+        "description": "Create exactly three independent complete PNG variants concurrently, reserving three manual image attempts atomically. JSON at most 36MiB. The same source photos, title, atmosphere, manual wording and feedback are preserved. Automatic concepts vary photographic crop/arrangement, letterforms, graphic palette, spacing and auto-headline approach: natural, editorial and message-led. Explicit manual design/placement and revision scope take priority. Auto headline language and typography follow the current request. Successful generation_version values ai-complete-0.17.0-natural, ai-complete-0.17.0-editorial and ai-complete-0.17.0-message record the requested concepts, not measured output styles. One-image generation records ai-complete-0.17.0 (single), 0.17.1 (two/three photos), 0.17.2 (four photos) or 0.17.3 (required references). All complete generation uses gpt-image-2.6-sunburst at medium quality, 1536x864 PNG. Older saved results retain their versions. Returns successes and failures individually with no retry. X-Validation-A-Case is rejected before provider dispatch. Response structure is unchanged.",
         "requestBody": {
           "required": true,
           "content": {

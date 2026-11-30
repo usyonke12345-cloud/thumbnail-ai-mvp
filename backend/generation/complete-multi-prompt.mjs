@@ -27,7 +27,7 @@ export function multiPhotoPrompt(input){
   ...(input.revision?[
    `REVISION: image ${previous} is the previous completed thumbnail, a reference for layout and typography only. Apply the requested design change while recovering people, objects and scenery from source images 1 through ${count}. Remove any unsupported person or object from the previous thumbnail. Preserve unrequested design features where practical. Replace old lettering with the one current headline; never stack the old and new headline.`
   ]:[]),
-  headlineInstructions(input.headlineMode),
+  headlineInstructions(input),
   completeEmphasisInstructions(input),
   designInstructions(input),
   completeReferenceInstructions(input._references,{sourceCount:count,revision:!!input.revision}),

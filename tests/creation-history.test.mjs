@@ -19,6 +19,11 @@ test('history browsing and refresh only read saved images, preserve reviews, and
  assert.deepEqual(view.findAll(x=>x.tag==='h3').map(x=>x.textContent),['<script>text only</script>','制作した動画']);
  const links=view.findAll(x=>x.tag==='a');assert.equal(links.length,2);assert.equal(links[0].href,newer.image.result.imageDataUrl);assert.equal(links[0].download,'thumbnail-new.png');
  assert.equal(view.findAll(x=>x.tag==='details').length,2);assert.equal(view.find(x=>x.tag==='details').open,undefined);
+ const search=view.find(x=>x.type==='search');
+ search.value='ＴＥＸＴ ONLY';search.events.input();
+ assert.deepEqual(view.findAll(x=>x.tag==='h3').map(x=>x.textContent),['<script>text only</script>']);
+ assert.equal(reads,1);
+ search.value='';search.events.input();
  assert.deepEqual(state,before);await view.find(x=>x.tag==='button').events.click();assert.equal(reads,2);assert.deepEqual(state,before);
  await assert.rejects(()=>app.clear(),/一括削除できません/);assert.deepEqual(state,before);
 });

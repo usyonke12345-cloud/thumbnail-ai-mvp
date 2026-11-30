@@ -1,22 +1,34 @@
-// Artificial editing examples, not user records or extra text to put on an image.
-export const HEADLINE_EDITING_EXAMPLES=Object.freeze([
- {title:'朝の散歩で、いつもの道に春の花を見つけた休日',weak:'WALK',headline:'いつもの道に、春',basis:'いつもの道に春の花を見つけた',note:'Keep the discovery, not just the activity name.'},
- {title:'初めて陶芸を体験したら、器の形を整えるのが想像以上に難しかった',weak:'陶芸体験',headline:'丸くするのが、難しい',basis:'器の形を整えるのが想像以上に難しかった',note:'Keep the specific difficulty without inventing failure or a finished result.'},
- {title:'雨の京都で急がず過ごす一日',weak:'KYOTO',headline:'雨の日は、ゆっくり',basis:'雨、急がず過ごす',note:'A quiet experience can be the appeal; no dramatic twist is required.'},
- {title:'港食堂の定食を朝昼晩食べた一日',weak:'ごはんを食べた',headline:'一日中、港食堂',basis:'港食堂の定食、朝昼晩',note:'The named shop is central; a generic food label loses the identity of the video.'},
- {title:'フルマラソン2時間20分台ランナーの休日',weak:'ランナーの一日',headline:'2時間20分台の休日',basis:'2時間20分台ランナーの休日',note:'Preserve the stated range and unit; do not turn it into an exact finish time or invent a race result.'}
-].map(x=>Object.freeze(x)));
+import {COMPLETE_MOOD_EXAMPLES,COMPLETE_STYLE_STARTERS} from '../../shared/complete-designs.mjs';
 
-export function headlineInstructions(mode='manual'){
- if(mode!=='auto')return 'Render exactly the supplied headline, with natural line breaks and strong hierarchy. Do not rewrite, translate or add a hook to manual copy. The headline is the only text to render.';
+const stylePresets=new Set([...COMPLETE_MOOD_EXAMPLES,...Object.values(COMPLETE_STYLE_STARTERS)].map(({text})=>text));
+
+function languageInstructions({title,brief,visualIntent,revision}){
+ const style=(visualIntent??'').trim();
+ // A built-in style can be written in a different language from the user's request.
+ const fields=[...(stylePresets.has(style)?[]:[['visualIntent',style]]),['brief',brief],['title',title]];
+ const source=fields.find(([,text])=>/\p{L}/u.test(text??''));
+ const letters=source?.[1].match(/\p{L}/gu)??[];
+ const latin=letters.length>0&&letters.every(letter=>/\p{Script=Latin}/u.test(letter));
  return [
+  'HEADLINE LANGUAGE AND SCRIPT: An explicit request for the headline language in the current request takes priority. Otherwise match the language and writing system of the current user-written request. Never infer it from the editor interface, reference thumbnails or observations, past feedback, built-in atmosphere presets, or these instructions.',
+  ...(revision?['REVISION LANGUAGE: preserve the previous headline language for a style-only edit. Change language only when the current request explicitly asks for it or supplies new wording to use.']:[]),
+  source?`Read the ${source[0]} field first for the language of the request. If it is only a name, a short style label, or has no clear language, use the other user-written context. In mixed input use the prose of the request rather than embedded brand names or isolated words.`:'Use the language of meaningful user-written context. If no language is identifiable, keep the supplied names or numbers without inventing a translation.',
+  ...(stylePresets.has(style)?['The visualIntent field contains a built-in style preset. Use it for appearance only.']:[]),
+  ...(latin?['The primary request field uses Latin letters. For a headline in a Latin-alphabet language, use its ordinary letterforms, spacing, punctuation and diacritics. Do not translate it to Japanese or insert kana or kanji.']:[]),
+  'Adapt the requested type family to the chosen writing system. Japanese Gothic and Mincho are styles for Japanese headlines only. Do not imitate Japanese glyphs or add bilingual copy unless requested. Before returning the image, check that every new headline word reads naturally in the requested language.'
+ ].join('\n');
+}
+
+export function headlineInstructions(input){
+ if(input.headlineMode!=='auto')return 'Render exactly the supplied headline, preserving its language, script, spelling and accents, with natural line breaks and strong hierarchy. Use typography native to the supplied characters. Do not rewrite, translate or add a hook to manual copy. The headline is the only text to render.';
+ return [
+  languageInstructions(input),
   'Choose one short thumbnail headline from the video title and optional brief, then render it. HEADLINE EDITING: communicate one reason to watch: a specific action, discovery, difficulty, stated outcome or atmosphere of this video. Preserve the most distinctive supported detail when shortening. A generic topic label, place, drink or activity name alone is insufficient when it loses that detail.',
-  'Use the language of the video title. Do not replace a Japanese story with decorative English or romanized topic words unless the current user explicitly asks for that treatment. Prefer a concise Japanese phrase or roughly 2-6 English words; retain meaning rather than meet a rigid character target.',
+  'Keep the wording concise and natural for its language. Preserve the meaning and distinctive detail without imposing another language\'s word count or spacing.',
   'Ground every factual part of the headline in the current title or brief; do not invent results, numbers, claims, quotes, before/after events or a causal link. If the brief and title conflict, use only their compatible facts. The photograph informs placement and mood, not evidence of unmentioned events. A simple diary title can remain a clear diary headline; do not force suspense or exaggeration.',
   'DISTINCTIVE FACTS: identify the detail that makes this video different before shortening it. Retain a named shop, destination, product or person when that identity is central to the subject; do not replace it with a generic category. Do not copy incidental channel names, tags or every proper noun. Preserve central numbers together with their units, qualifiers and ranges exactly: a time range is not an exact result. Give the central supported detail visual emphasis rather than highlighting an unimportant lead-in.',
   'Use one main phrase with one key phrase emphasized by size or weight. A short lead-in may share the same headline block only when needed to explain it. Do not copy the whole title, add a second slogan, channel name or tiny summary line. The chosen headline is the only text to render.',
-  'ARTIFICIAL EDITING EXAMPLES: learn the editing relationship, not the example words. Never render these example headlines on the current photograph:',
-  JSON.stringify(HEADLINE_EDITING_EXAMPLES),
+  'ARTIFICIAL EDITING EXAMPLES: apply the editing relationship only. If an ordinary walk turns into a discovery, lead with the discovery. If a first workshop reveals a surprisingly difficult step, lead with that step. For a quiet day in the rain, the actual unhurried experience can be the appeal. For a day spent eating at one named restaurant, keep the restaurant and the all-day premise. For a runner identified by a time range, keep the range and its units rather than inventing a finish time. Never render these example details unless they are supported by the current input.',
   'Before rendering, check that the chosen words still convey this video\'s distinctive appeal, retain its central named identity or number where relevant, are supported by its input and suit its requested atmosphere. If shortening removed that information, restore it instead of adding decoration or making up a stronger claim.'
  ].join('\n');
 }

@@ -7,7 +7,7 @@
     {"design": "editorial", "composition": "auto"},
     {"design": "impact", "composition": "auto"}
   ],
-  "expectedVersions": ["ai-complete-0.16.0-natural", "ai-complete-0.16.0-editorial", "ai-complete-0.16.0-message"],
+  "expectedVersions": ["ai-complete-0.17.0-natural", "ai-complete-0.17.0-editorial", "ai-complete-0.17.0-message"],
   "attemptsReserved": 3,
   "note": "画像はfour-photos.jsonの人工PNGを使う。生成品質・本人の好みを表すものではない。"
 }

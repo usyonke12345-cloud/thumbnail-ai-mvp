@@ -25,6 +25,11 @@ export const COMPLETE_MOOD_EXAMPLES=Object.freeze([
  {label:'力強くシンプル',text:'力強くシンプルに。大げさな装飾や派手すぎる色は避けたい。'},
  {label:'懐かしく温かい',text:'懐かしく温かい感じ。写真は自然なままで、落ち着いた雰囲気。'}
 ].map(x=>Object.freeze(x)));
+export const COMPLETE_STYLE_STARTERS=Object.freeze({
+ natural:Object.freeze({label:'写真を生かす',text:'元写真の空気感と人物の表情を大切に。色は自然なまま、読みやすい短い文字を控えめに入れる。'}),
+ editorial:Object.freeze({label:'余白を生かす',text:'静かな誌面のように、写真と見出しの間に余白を作る。装飾と色数を抑え、落ち着いた字体を使う。'}),
+ message:Object.freeze({label:'見どころを強調',text:'動画の見どころが一目で伝わる短い見出しに。いちばん伝えたい言葉を大きさとアクセント色で強調する。'})
+});
 // Legacy experimental seeds retained for import compatibility. From generation
 // 0.8.0 these are not sent: the server uses its versioned reference pattern bank.
 export const COMPLETE_PATTERN_SEEDS=Object.freeze([

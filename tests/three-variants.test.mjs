@@ -108,7 +108,7 @@ test('single-photo and four-photo edit requests differ in photographic treatment
   assert.match(seen[2],/^message\./);assert.match(seen[2],/tighter whole-photo crop/);assert.match(seen[2],/bold upright/);assert.match(seen[2],/accent band/);
   assert.ok(seen.every(prompt=>prompt.includes('minimal-processing request')&&prompt.includes('not permission to add people')));
   const single=await generateComplete(value,{generate:async()=>image(0)});
-  assert.equal(single.generation_version,count===1?'ai-complete-0.16.0':'ai-complete-0.16.2');
+  assert.equal(single.generation_version,count===1?'ai-complete-0.17.0':'ai-complete-0.17.2');
   assert.doesNotMatch(completePrompt(validateComplete(value)),/BATCH ART DIRECTION/);
  }
 });

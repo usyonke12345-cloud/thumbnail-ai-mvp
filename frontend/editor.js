@@ -56,7 +56,7 @@ async function checkAIStatus(){
  }catch{aiStatus.textContent='サーバーに接続できません。起動状態を確認してください。';}
 }
 checkAIStatus();
-function photo(image,box,setting){if(!image)return;const p=cropPlacement(image.naturalWidth,image.naturalHeight,box,setting.zoom,setting.x,setting.y);ctx.save();ctx.beginPath();ctx.rect(box.x,box.y,box.width,box.height);ctx.clip();ctx.drawImage(image,p.x,p.y,p.width,p.height);ctx.restore();}
+function photo(image,box,setting,context=ctx){if(!image)return;const place=cropPlacement(image.naturalWidth,image.naturalHeight,box,setting.zoom,setting.x,setting.y);context.save();context.beginPath();context.rect(box.x,box.y,box.width,box.height);context.clip();context.drawImage(image,place.x,place.y,place.width,place.height);context.restore();}
 let suggestionRun=0;
 async function autoLayouts(){
  const run=++suggestionRun;
@@ -82,7 +82,25 @@ function draw(){
  scheduleDraft();
  ctx.fillStyle='#111620';ctx.fillRect(0,0,1280,720);
  const compare=layout.value==='comparison',single=layout.value==='single';
- cards.forEach((card,i)=>{card.hidden=single?i===1:!compare&&i===0;card.querySelector('span').textContent=single?'メインの写真':i===0?'左の写真':'右の写真';const preview=card.querySelector('.photo-source-preview');if(preview){preview.hidden=!photos[i];if(photos[i]){const previewContext=preview.getContext('2d');if(previewContext){const p=cropPlacement(photos[i].naturalWidth,photos[i].naturalHeight,{x:0,y:0,width:preview.width,height:preview.height},settings[i]);previewContext.clearRect(0,0,preview.width,preview.height);previewContext.drawImage(photos[i],p.x,p.y,p.width,p.height);}}}});
+ cards.forEach((card,i)=>{
+  card.hidden=single?i===1:!compare&&i===0;
+  card.querySelector('span').textContent=single?'メインの写真':i===0?'左の写真':'右の写真';
+  const preview=card.querySelector('.photo-source-preview');
+  preview.hidden=!photos[i];
+  if(photos[i]){
+   const previewContext=preview.getContext('2d');
+   previewContext.clearRect(0,0,preview.width,preview.height);
+   photo(photos[i],{x:0,y:0,width:preview.width,height:preview.height},settings[i],previewContext);
+  }
+  if(i===0&&isPublicEditor){
+   const working=document.querySelector('#working-preview'),crop=document.querySelector('#working-crop');
+   working.hidden=preview.hidden;
+   document.querySelector('#result-placeholder').hidden=!preview.hidden;
+   const target=crop.getContext('2d');
+   target.clearRect(0,0,crop.width,crop.height);
+   if(!preview.hidden)target.drawImage(preview,0,0);
+  }
+ });
  document.querySelector('#single-controls').hidden=!single;
  const position=document.querySelector('#text-position').value;
  if(single){photo(photos[0],{x:0,y:0,width:1280,height:720},settings[0]);
@@ -105,12 +123,34 @@ function draw(){
 }
 photos.forEach((_,index)=>{
  const card=document.createElement('article'),label=document.createElement('label'),name=document.createElement('span'),input=document.createElement('input');name.textContent=index===0?'左の写真':'右の写真';input.type='file';input.accept='image/png,image/jpeg,image/webp';label.append(name,input);const photoPreview=document.createElement('canvas'),adjustments=document.createElement('details'),adjustmentsTitle=document.createElement('summary');photoPreview.className='photo-source-preview';photoPreview.width=640;photoPreview.height=360;photoPreview.hidden=true;photoPreview.setAttribute('role','img');photoPreview.setAttribute('aria-label','選んだ写真の切り取りプレビュー');adjustments.className='photo-adjustments';adjustmentsTitle.textContent='写真の切り取りを調整';adjustments.append(adjustmentsTitle);card.append(label,photoPreview,adjustments);cards.push(card);
- input.addEventListener('change',async()=>{
-  suggestionRun++;const version=++versions[index],file=input.files[0];if(!file)return;let url;
+ async function loadPhoto(file){
+  if(!file||input.matches(':disabled')||document.querySelector('#clear-draft').disabled)return;
+  suggestionRun++;const version=++versions[index];let url;
   try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20*1024*1024)throw new Error('PNG・JPEG・WebPの20MB以内の写真を選んでください。');url=URL.createObjectURL(file);const image=new Image();image.src=url;await image.decode();if(version!==versions[index])return;if(image.naturalWidth*image.naturalHeight>40000000)throw new Error('4000万画素以内の写真を選んでください。');storedFiles[index]=file;photos[index]=image;activeRevision=null;renderRevision();draw();if(index===0&&layout.value==='single')await autoLayouts();}
   catch(error){if(version===versions[index])status.textContent=`写真を読み込めません：${error.message} 前の写真は保持しています。`;}
   finally{if(url)URL.revokeObjectURL(url);}
- });
+ }
+ input.addEventListener('change',()=>loadPhoto(input.files[0]));
+ if(isPublicEditor&&index===0){
+  const hint=document.createElement('small');hint.textContent='写真をここにドロップ、またはファイルを選択';label.prepend(hint);label.classList.add('photo-drop');
+  for(const type of ['dragenter','dragover'])label.addEventListener(type,event=>{
+   if(!event.dataTransfer?.types.includes('Files'))return;
+   event.preventDefault();
+   const blocked=input.matches(':disabled')||document.querySelector('#clear-draft').disabled;
+   event.dataTransfer.dropEffect=blocked?'none':'copy';
+   label.classList.toggle('is-dragging',!blocked);
+  });
+  label.addEventListener('dragleave',event=>{if(!label.contains(event.relatedTarget))label.classList.remove('is-dragging');});
+  label.addEventListener('drop',event=>{
+   if(!event.dataTransfer?.types.includes('Files'))return;
+   event.preventDefault();event.stopPropagation();
+   label.classList.remove('is-dragging');
+   if(input.matches(':disabled')||document.querySelector('#clear-draft').disabled)return;
+   if(event.dataTransfer.files.length>1){status.textContent='写真を読み込めません：メインは1枚を選び、ほかの写真は「追加写真または素材」へ入れてください。';return;}
+   input.value='';
+   loadPhoto(event.dataTransfer.files[0]);
+  });
+ }
  for(const [key,name,min,max]of [['zoom','拡大',100,200],['x','横の切り取り位置',0,100],['y','縦の切り取り位置',0,100]]){
   const wrap=document.createElement('label'),range=document.createElement('input');wrap.textContent=name;range.type='range';range.min=min;range.max=max;range.value=settings[index][key]*100;range.addEventListener('input',()=>{suggestionRun++;settings[index][key]=Number(range.value)/100;if(index===0&&activeRevision)delete activeRevision.sourceImageDataUrl;draw();});wrap.append(range);adjustments.append(wrap);
  }
@@ -295,7 +335,7 @@ document.querySelector('#ai-complete').addEventListener('click',async event=>{
  const control=event.currentTarget;if(control.disabled)return;
  if(layout.value!=='single'||!photos[0]){aiStatus.textContent='「1枚の写真を全面に使う」を選び、「使う写真」から写真を読み込んでください。';return;}
  if(document.querySelector('#ai-reference-mode')?.value==='required'&&!document.querySelector('#ai-visual-intent').value.trim()){aiStatus.textContent='仕上がりのイメージを入力してください。下の例を選ぶだけでも使えます。';document.querySelector('#ai-visual-intent').focus();return;}
- if(!document.querySelector('#ai-consent').checked){aiStatus.textContent='生成ボタンの上にある、選んだ写真と入力内容をOpenAIへ送る確認欄にチェックしてください。';return;}
+ if(!document.querySelector('#ai-consent').checked){aiStatus.textContent='生成ボタンの上にある、写真・入力内容の送信と有料生成への同意欄にチェックしてください。';return;}
  const headlineMode=document.querySelector('#ai-headline-mode').value;
  const usesPreparedPlan=typeof usePlan!=='undefined'&&usePlan.checked;
  if(!document.querySelector('#ai-title').value.trim()||(!usesPreparedPlan&&headlineMode==='manual'&&(!headline.value.trim()||[...headline.value].length>80))){aiStatus.textContent='動画タイトルを入力してください。手入力を選んだ場合は、80文字以内の見出しも必要です。';return;}

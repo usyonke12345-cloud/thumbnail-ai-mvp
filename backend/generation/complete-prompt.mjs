@@ -37,7 +37,7 @@ function baseCompletePrompt(input){
    'PRESERVE: keep the same people, exact facial features, expression, pose, hair, skin texture and skin tone, clothing, objects and relative positions within the photographed scene. Do not invent replacement people, additional portrait photos or unrelated objects. Do not alter hairstyles merely because the title mentions hair. Do not duplicate a person into an invented comparison collage.',
    'CHANGE ONLY: add the requested headline typography and its local readability treatment, with the restrained color/light adjustments allowed above. Whole-photo crop or scale is allowed to fit the chosen layout. Do not isolate or reposition a person, repaint skin, replace the environment or redraw the scene. If the video context is unrelated to the photograph, retain the photograph rather than replace it.'
   ]),
-  headlineInstructions(input.headlineMode),
+  headlineInstructions(input),
   ...(input.referenceMode==='required'?[completeEmphasisInstructions(input)]:[]),
   completeDesignInstructions(input.design??'auto',input.composition??'auto',{revision:!!input.revision}),
   input._references?.rows?.length?completeReferenceInstructions(input._references,{revision:!!input.revision}):completeReferencePatternInstructions(input),

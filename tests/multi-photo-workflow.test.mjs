@@ -78,7 +78,7 @@ test('draft ZIP retains original files, normalized inputs, crop and source prove
 });
 
 test('multi-photo A snapshot and receipt bind source order and ZIP carries every exact PNG as a separate reference case',async()=>{
- const input=payload(),fixed=await freezeValidationA(input);assert.equal(fixed.version,'validation-a-case-1.1.0');assert.equal(fixed.service.generationVersion,'ai-complete-0.16.1');assert.deepEqual(fixed.additionalSources.map(x=>x.sha256),photos.slice(1).map(sha));
+ const input=payload(),fixed=await freezeValidationA(input);assert.equal(fixed.version,'validation-a-case-1.1.0');assert.equal(fixed.service.generationVersion,'ai-complete-0.17.1');assert.deepEqual(fixed.additionalSources.map(x=>x.sha256),photos.slice(1).map(sha));
  await assertValidationAInput(fixed,input);const receipt=await checkValidationARequest({...input,consent:true},fixed.caseId);await assertValidationAReceiptInput(receipt,input);
  for(const changed of [{...input,additionalImageDataUrls:[...input.additionalImageDataUrls].reverse()},{...input,additionalImageDataUrls:[]},{...input,additionalImageDataUrls:[urls[1]]}]){await assert.rejects(()=>assertValidationAInput(fixed,changed));await assert.rejects(()=>checkValidationARequest({...changed,consent:true},fixed.caseId),e=>e.code==='VALIDATION_A_MISMATCH');}
  const zip=await validationAZip(fixed,urls[0],urls.slice(1)),files=await readZip(new Uint8Array(await zip.arrayBuffer()));for(let i=0;i<3;i++)assert.deepEqual(Buffer.from(files.get(i?'source-'+(i+1)+'.png':'source.png')),photos[i]);

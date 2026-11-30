@@ -9,14 +9,25 @@ export function createCreationHistory({root,document=globalThis.document,storage
  const heading=el('h2','過去の制作履歴'),note=el('p','このブラウザで作った画像を、いつでも確認・保存できます。'),refresh=el('button','履歴を更新'),status=el('p'),list=el('div');
  if(storage.remote)note.textContent='ログイン中のアカウントで制作した画像です。画像を開いたり、PNGを保存できます。';
  heading.id='creation-history-title';refresh.type='button';status.setAttribute('role','status');list.className='creation-history-grid';
- const top=el('div');top.className='creation-history-heading';top.append(heading,refresh);root.replaceChildren(top,note,status,list);
+ const searchLabel=el('label','制作履歴を検索'),search=el('input');
+ searchLabel.className='creation-history-search';searchLabel.hidden=true;
+ search.type='search';search.placeholder='動画タイトル・案件名';
+ searchLabel.append(search);
+ const top=el('div');top.className='creation-history-heading';top.append(heading,refresh);root.replaceChildren(top,note,searchLabel,status,list);
  const read=()=>storage.loadForExport?storage.loadForExport():storage.load();
  let state={groups:[],images:[],reviews:[]};
  function render(){
   list.replaceChildren();
-  const images=[...state.images].sort((a,b)=>(b.capturedAt??'').localeCompare(a.capturedAt??'')||a.id.localeCompare(b.id));
+  const groups=new Map(state.groups.map(row=>[row.id,row]));
+  const normalized=text=>text.normalize('NFKC').toLocaleLowerCase().trim();
+  const query=normalized(search.value??'');
+  searchLabel.hidden=!state.images.length;
+  const images=state.images.filter(item=>{
+   const group=groups.get(item.groupId);
+   return !query||normalized(group?[projectOf(group),group.input?.title].filter(Boolean).join(' '):'以前の制作').includes(query);
+  }).sort((a,b)=>(b.capturedAt??'').localeCompare(a.capturedAt??'')||a.id.localeCompare(b.id));
   for(const item of images){
-   const group=state.groups.find(row=>row.id===item.groupId),card=el('article'),title=el('h3',group?projectOf(group):'以前の制作'),date=el('p'),link=el('a','PNGを保存');
+   const group=groups.get(item.groupId),card=el('article'),title=el('h3',group?projectOf(group):'以前の制作'),date=el('p'),link=el('a','PNGを保存');
    const time=Date.parse(item.capturedAt);date.textContent=Number.isFinite(time)?new Intl.DateTimeFormat('ja-JP',{dateStyle:'medium',timeStyle:'short'}).format(new Date(time)):'作成日時は未確認です';
    const imageUrl=storage.remote&&/^\/api\/v1\/account\/productions\/[a-f0-9-]{36}\/image$/.test(item.imageUrl??'')?item.imageUrl:item.result?.imageDataUrl;
    if(isCompletePngDataUrl(imageUrl)||storage.remote&&imageUrl===item.imageUrl&&/^\/api\/v1\/account\/productions\/[a-f0-9-]{36}\/image$/.test(imageUrl??'')){
@@ -28,13 +39,14 @@ export function createCreationHistory({root,document=globalThis.document,storage
    }else card.append(title,date,el('p','画像を読み込めませんでした。'));
    list.append(card);
   }
-  status.textContent=images.length?`${images.length}枚の制作画像`:'まだ制作画像はありません。生成した画像はここに残ります。';
+  status.textContent=query?`検索結果 ${images.length}枚 / 全${state.images.length}枚`:images.length?`${images.length}枚の制作画像`:'まだ制作画像はありません。生成した画像はここに残ります。';
   if(state.pendingJobs?.length)status.textContent+=` ${state.pendingJobs.length}件の生成が処理中、または結果の確認中です。「履歴を更新」で確認してください。`;
  }
  async function reload(){state=await read();render();return state;}
  let ready=reload().catch(error=>{status.textContent='制作履歴を読み込めません：'+error.message;throw error;});
  // Display the read error without producing an unhandled startup rejection.
  ready.catch(()=>{});
+ search.addEventListener('input',render);
  refresh.addEventListener('click',async()=>{refresh.disabled=true;try{ready=reload();await ready;}catch(error){status.textContent='制作履歴を更新できません：'+error.message;}finally{refresh.disabled=false;}});
  return {get ready(){return ready;},
   async readForFeedback(){await ready;return read();},
