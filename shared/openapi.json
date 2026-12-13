@@ -3127,7 +3127,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000,
-                "description": "Provider call cap in development; available image credits in an authenticated account health request."
+                "description": "Provider call cap in development, available image credits for authenticated accounts, or a one-call cap for the deployment operator preview."
+              },
+              "operatorPreview": {
+                "const": true,
+                "description": "Only returned for the configured Google-linked operator account when its one-image preview is enabled."
               },
               "accountCredits": {
                 "$ref": "#/components/schemas/AccountCredits"

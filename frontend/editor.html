@@ -52,6 +52,7 @@
 </section>
 <section class="editor-card generation-panel" aria-label="生成する">
 <h2>生成</h2>
+<p id="operator-image-preview" class="field-hint" hidden>運営者向けの試験生成です。写真1枚と入力内容を使い、参考ライブラリを使わずに完成PNGを1枚作ります。</p>
 <div id="editor-input-check" class="input-check" role="group" aria-label="制作に必要な入力" hidden>
  <button data-input-target="#photos input[type=file]" type="button">写真</button><button data-input-target="#ai-title" type="button">タイトル</button><button data-input-target="#ai-visual-intent" type="button">仕上がり</button>
 </div>
@@ -66,7 +67,7 @@
 <p><a href="/privacy">写真・制作履歴の取り扱い</a> · <a href="/help#create">作成のヘルプ</a></p>
 </details>
 <label class="consent-line"><input id="ai-consent" type="checkbox"><span>写真・入力内容などがサムネ工房のAPIを通じて外部の画像生成サービスに送信され、有料で生成されることに同意します。</span></label>
-<div class="generation-actions"><button id="ai-complete" type="button">1枚を生成（有料）</button></div>
+<div class="generation-actions"><button id="ai-complete" type="button" disabled>1枚を生成（有料）</button></div>
 <p class="generation-caution">失敗や期限超過でもAPI料金が発生する場合があります。</p>
 </section>
 </div>

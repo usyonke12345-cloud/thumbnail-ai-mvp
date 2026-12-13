@@ -53,7 +53,8 @@ assets.set('/shared/complete-designs.mjs',['../shared/complete-designs.mjs','tex
 assets.set('/shared/complete-images.mjs',['../shared/complete-images.mjs','text/javascript; charset=utf-8']);
 assets.set('/shared/thumbnail-references.mjs',['../shared/thumbnail-references.mjs','text/javascript; charset=utf-8']);
 for(const path of ['reference-library.html','reference-library.js','editor-references.js'])assets.set(path.endsWith('.html')?'/reference-library':'/'+path,[path,path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8']);
-export function makeServer({complete=generateComplete,batchComplete=generateCompleteBatch,referenceLibrary=referenceStore,referenceClock=()=>new Date(),googleLoginFactory=accounts=>createGoogleLogin({accounts}),billingFactory=accounts=>createBillingService({accounts}),supportContact=readSupportContact(process.env),accounts=process.env.THUMBNAIL_ACCOUNTS_ENABLED==='true'?createAccountService({origin:process.env.THUMBNAIL_ACCOUNT_ORIGIN,allowLocalDevelopment:process.env.THUMBNAIL_ALLOW_LOCAL_DEV==='true'}):null}={}) {
+export function makeServer({complete=generateComplete,batchComplete=generateCompleteBatch,operatorPreview=null,referenceLibrary=referenceStore,referenceClock=()=>new Date(),googleLoginFactory=accounts=>createGoogleLogin({accounts}),billingFactory=accounts=>createBillingService({accounts}),supportContact=readSupportContact(process.env),accounts=process.env.THUMBNAIL_ACCOUNTS_ENABLED==='true'?createAccountService({origin:process.env.THUMBNAIL_ACCOUNT_ORIGIN,allowLocalDevelopment:process.env.THUMBNAIL_ALLOW_LOCAL_DEV==='true'}):null}={}) {
+  if(operatorPreview&&!accounts)throw Error('Operator generation requires authenticated accounts.');
   let googleLogin,billing;
   const server=createServer(async(req,res)=> {
     const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
@@ -68,9 +69,27 @@ export function makeServer({complete=generateComplete,batchComplete=generateComp
         if(['/editor-dev','/editor-dev.js','/multi-photo-dev.js','/review','/references','/reference-library'].includes(path)&&!accounts.localDevelopmentPage(req))return send(404,{error:{code:'NOT_FOUND',message:'ページがありません。'}});
         const administrative=['/api/v1/thumbnails','/api/v1/complete-diagnostics','/api/v1/validation-a/freeze','/api/v1/reference-library/collect','/api/v1/reference-library/observe'];
         if(administrative.includes(path)&&!development)throw new ApiError(403,'DEVELOPMENT_ONLY','開発用の操作です。');
-        if(req.method==='POST'&&path.startsWith('/api/')){if(development)accounts.sameOrigin(req);else accounts.requireUser(req,true);}
+        if(req.method==='POST'&&path.startsWith('/api/')){
+          if(development)accounts.sameOrigin(req);
+          else{
+            const user=accounts.requireUser(req,true);
+            if(operatorPreview&&(path==='/api/v1/complete-thumbnail-batch'||path==='/api/v1/complete-thumbnail'&&user.id!==operatorPreview.accountId)){
+              throw new ApiError(403,'OPERATOR_PREVIEW_ONLY','公開プレビューの画像生成は運営者の1枚テスト用です。');
+            }
+          }
+        }
       }
-      if(req.method==='GET' && path==='/api/v1/health') {const provider=generateBackground.getStatus(),user=accounts&&req.headers['x-account-id']?accounts.requireUser(req):null,credits=user?accounts.store.balance(user.id):null;return send(200,{status:'ok',mode:generationMode(),completeGeneration:credits?{...provider,calls:0,maxCalls:credits.available,accountCredits:credits}:provider});}
+      if(req.method==='GET' && path==='/api/v1/health') {
+        const user=accounts&&req.headers['x-account-id']?accounts.requireUser(req):null;
+        const credits=user?accounts.store.balance(user.id):null;
+        const provider=user&&operatorPreview?.accountId===user.id
+          ?await operatorPreview.status(credits)
+          :generateBackground.getStatus();
+        const completeGeneration=credits
+          ?{...provider,...(provider.operatorPreview?{}:{calls:0,maxCalls:credits.available}),accountCredits:credits}
+          :provider;
+        return send(200,{status:'ok',mode:generationMode(),completeGeneration});
+      }
       if(req.method==='GET'&&path==='/api/v1/reference-library')return send(200,{...await referenceLibrary.list(),youtubeKeyConfigured:!!await youtubeApiKey()});
       if(req.method==='GET'&&/^\/api\/v1\/reference-library\/thumbnail\/[A-Za-z0-9_-]{11}$/.test(path)){const image=await referenceLibrary.thumbnail(path.split('/').at(-1));res.writeHead(200,{'Content-Type':image.mimeType,'Content-Length':image.bytes.length,'X-Thumbnail-SHA256':image.sha256,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});return res.end(image.bytes);}
       if(req.method==='GET' && assets.has(path)) {

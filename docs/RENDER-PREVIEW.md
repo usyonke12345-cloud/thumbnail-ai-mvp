@@ -12,9 +12,18 @@
 
 通知のイベントは `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.async_payment_failed`、`checkout.session.expired`、`charge.refunded`、`charge.dispute.created`。署名付き通知とStripe APIでの照合ができてから、テスト用の枠を加算する。
 
-初回はログインと決済の連携設定を空にして起動できる。GoogleログインはOAuth設定がそろった時点で、テスト決済はテストキーと通知の署名シークレットの両方がそろった時点で使える。有料画像生成と本番決済はこの公開テストの対象外。自動デプロイをオフにしているため、更新の適用時点は手動で選べる。
+初回はログインと決済の連携設定を空にして起動できる。GoogleログインはOAuth設定がそろった時点で、テスト決済はテストキーと通知の署名シークレットの両方がそろった時点で使える。一般利用者の有料画像生成と本番決済は無効。自動デプロイをオフにしているため、更新の適用時点は手動で選べる。
 
 公開する問い合わせ先が決まったら、Renderの環境変数に `THUMBNAIL_PUBLIC_OPERATOR` と `THUMBNAIL_SUPPORT_EMAIL` を設定し、日英のヘルプに表示されることを確認する。[問い合わせ窓口の設定](PUBLIC-LAUNCH.md#問い合わせ窓口の設定)
+
+## 運営者の画像生成を1枚だけ確認する
+
+1. 公開URLでGoogleログインを済ませ、アカウント画面に表示されたメールアドレスを Render の `THUMBNAIL_PREVIEW_OPERATOR_EMAIL` に設定する。専用の画像APIキーは `THUMBNAIL_PREVIEW_IMAGE_API_KEY` に設定する。キーは Render の Environment に入力する。
+2. **Save and deploy** で適用する。起動ログの `Operator image preview: enabled` を確認する。不一致のアドレスや未連携のアカウントは有効にならない。
+3. そのアカウントでエディターを開き、使用許可のある写真を1枚、動画タイトルと仕上がりのイメージを入力する。送信への同意を確認し、試験画像を1枚生成する。公開プレビューでは参考ライブラリを使わない。
+4. 制作履歴から1536×864のPNGを保存できること、生成枠1枚の消費、画像APIの利用記録を確認する。
+
+試験枠は対象アカウントに一度付与する。画像APIへの送信直前に永続ディスクへ受付を記録するため、再起動やエラー後も送信上限は1回のまま。送信後に失敗した場合も費用が発生することがある。アカウントDBを復元するときは、永続領域の `operator-image-preview-attempt` も保持する。試験を終えたら2つの環境変数を削除して再デプロイする。
 
 ## 後から移すとき
 

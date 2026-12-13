@@ -55,6 +55,76 @@ test('the deployment launcher uses isolated durable storage, closes development 
  }finally{if(app)await app.close();await cleanup(root);}
 });
 
+for(const successful of [true,false]){
+ test(`the operator preview records one durable dispatch even when the image API ${successful?'succeeds':'fails'}`,async()=>{
+  const root=await directory(),env=envFor(root),origin=env.THUMBNAIL_ACCOUNT_ORIGIN;
+  const ownerEmail='operator@example.test';
+  const activeEnv={...env,THUMBNAIL_PREVIEW_OPERATOR_EMAIL:ownerEmail,THUMBNAIL_PREVIEW_IMAGE_API_KEY:'sk-synthetic-only'};
+  const source=dataUrl(png(1280,720)),output=png();
+  let calls=0,app;
+  const fetchImage=async(url,options)=>{
+   calls++;
+   assert.equal(url,'https://api.openai.com/v1/images/edits');
+   assert.equal(options.redirect,'error');
+   assert.equal(options.body.get('n'),'1');
+   assert.equal(options.body.getAll('image[]').length,1);
+   assert.ok((await stat(join(root,'operator-image-preview-attempt'))).isFile());
+   return successful?Response.json({data:[{b64_json:output.toString('base64')}]}):new Response('',{status:500});
+  };
+  try{
+   app=await startDeployment({env:activeEnv,listen:false,fetchImage});
+   const ordinary=app.accounts.store.create('ordinary@example.test','external-only');
+   app.accounts.store.grant(ordinary.id,3,'ordinary-test-credits');
+   assert.equal(app.config.operatorPreviewEnabled,false);
+   const owner=app.accounts.store.resolveGoogleIdentity({email:ownerEmail,subject:'verified-operator'});
+   await app.close();
+   app=await startDeployment({env:activeEnv,listen:false,fetchImage});
+   assert.equal(app.config.operatorPreviewEnabled,true);
+   let request=await listenForPreview(app,new URL(origin).host);
+   const signedIn=user=>{
+    let cookie;
+    const session=app.accounts.issueSession({headers:{}},{setHeader(_name,value){cookie=value.split(';')[0];}},user);
+    return {Cookie:cookie,Origin:origin,'X-CSRF-Token':session.csrfToken,'X-Account-ID':user.id,'Content-Type':'application/json'};
+   };
+   const ownerHeaders=signedIn(owner),ordinaryHeaders=signedIn(ordinary);
+   const health=async(headers={})=>(await (await request('/api/v1/health',{headers})).json()).completeGeneration;
+   const body={title:'Operator preview',headlineMode:'auto',headline:null,visualIntent:'自然な色と明るい見出し',referenceMode:'required',imageDataUrl:source,consent:true};
+   const generate=(headers,{path='/api/v1/complete-thumbnail',input=body,key=randomUUID()}={})=>request(path,{method:'POST',headers:{...headers,'Idempotency-Key':key},body:JSON.stringify(input)});
+   assert.equal((await health()).operatorPreview,undefined);
+   assert.equal((await health(ordinaryHeaders)).operatorPreview,undefined);
+   assert.equal((await health(ownerHeaders)).operatorPreview,true);
+   assert.equal((await health(ownerHeaders)).maxCalls,1);
+   assert.equal((await generate({Origin:origin,'Content-Type':'application/json'})).status,401);
+   assert.equal((await generate(ordinaryHeaders)).status,403);
+   assert.equal((await generate(ownerHeaders,{path:'/api/v1/complete-thumbnail-batch'})).status,403);
+   assert.equal((await generate(ownerHeaders,{input:{...body,consent:false}})).status,400);
+   assert.equal((await generate(ownerHeaders,{input:{...body,additionalImageDataUrls:[dataUrl(png(1280,720,[10,20,30,255]))]}})).status,400);
+   assert.equal(calls,0);
+   const key=randomUUID();
+   const results=await Promise.all([generate(ownerHeaders,{key}),generate(ownerHeaders,{key})]);
+   assert.ok(results.some(response=>response.status===(successful?200:502)));
+   assert.equal(calls,1);
+   const repeated=await generate(ownerHeaders,{key});
+   assert.equal(repeated.status,successful?200:502);
+   if(successful){
+    const result=await repeated.json();
+    assert.equal(result.imageDataUrl,dataUrl(output));
+    assert.equal(result.referenceContext,undefined);
+   }
+   assert.equal(app.accounts.store.balance(owner.id).used,successful?1:0);
+   assert.equal(app.accounts.store.history(owner.id).images.length,successful?1:0);
+   assert.equal((await health(ownerHeaders)).calls,1);
+   await app.close();
+   app=await startDeployment({env:activeEnv,listen:false,fetchImage});
+   request=await listenForPreview(app,new URL(origin).host);
+   assert.equal((await health(ownerHeaders)).calls,1);
+   assert.equal((await generate(ownerHeaders)).status,successful?402:429);
+   assert.equal(calls,1);
+   assert.equal(app.accounts.store.balance(owner.id).granted,1);
+  }finally{if(app)await app.close();await cleanup(root);}
+ });
+}
+
 test('the Render URL boots without provider keys and checkout waits for the public signing secret',async()=>{
  const root=await directory();
  let app;
