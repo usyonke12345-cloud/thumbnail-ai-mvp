@@ -16,7 +16,7 @@ const input={title:'人工タイトル：静かな街を歩き、初めての朝
 test('single-photo reference bank offers conditional letterform and placement families without importing collages or reference content into the prompt',()=>{
  const prompt=completePrompt(validateComplete(input));
  assert.equal(COMPLETE_REFERENCE_PATTERNS.length,9);assert.equal(new Set(COMPLETE_REFERENCE_PATTERNS.map(x=>x.id)).size,9);
- for(const {id,sources,when,avoid} of COMPLETE_REFERENCE_PATTERNS){assert.ok(when&&avoid);assert.ok(prompt.includes(`"id":"${id}"`));for(const source of sources){assert.match(source,/^[A-Za-z0-9_-]{11}$/);assert.ok(!prompt.includes(source));}}
+ for(const {id,sources,when,avoid} of COMPLETE_REFERENCE_PATTERNS){assert.ok(when&&avoid);assert.equal(prompt.includes(`"id":"${id}"`),id!=='lower_sentence');for(const source of sources){assert.match(source,/^[A-Za-z0-9_-]{11}$/);assert.ok(!prompt.includes(source));}}
  assert.ok(prompt.includes(REFERENCE_PATTERN_LIBRARY_VERSION));assert.doesNotMatch(prompt,/https:\/\/|youtube\.com|collage_center|PATTERN IDEAS:|quiet_caption:/);
  assert.match(prompt,/compare two or three feasible candidates/);assert.match(prompt,/not through extra calls, a random rotation/);
  assert.match(prompt,/Neither a yellow key phrase nor a second text color is mandatory/);assert.match(prompt,/Do not flatten all families into bold Gothic/);
@@ -56,4 +56,6 @@ test('A freeze records the pattern file hash and binds the library to the curren
 test('analysis recognizes memory-free 0.8.0 outputs without assuming unknown future versions are memory-free',()=>{
  assert.deepEqual(feedbackUsage({result:{generation_version:'ai-complete-0.8.0'}}),{feedbackUsed:false,feedbackUsageKnown:true});
  assert.equal(feedbackUsage({result:{generation_version:'ai-complete-0.8.1'}}).feedbackUsageKnown,false);
+ assert.equal(feedbackUsage({result:{generation_version:'ai-complete-0.17.0'}}).feedbackUsageKnown,true);
+ assert.equal(feedbackUsage({result:{generation_version:COMPLETE_GENERATION_VERSION}}).feedbackUsageKnown,true);
 });

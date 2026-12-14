@@ -20,6 +20,11 @@ const photoMaterialRule=[
  'SOURCE OBJECT FIDELITY: keep each existing food or product as the same photographed item, preserving its visible shape, viewing angle, ingredients, packaging and printed labels. A cutout is a two-dimensional crop, scale or translation of visible source material, not a newly rendered product from another angle. Do not add portions, replace ingredients, turn an object to reveal an unseen side, duplicate it or fill occluded parts with imagined details.',
  'COLOR AND LIGHT: restrained exposure, white balance, contrast and local color adjustments may emphasize the existing photograph. Keep skin and food natural and retain the scene\'s original character. Do not convert a lighting adjustment into a different time of day, new sun flare, different weather or another environment. Prefer the original source scenery over a neutral graphic backdrop when a coherent composition is possible.'
 ].join('\n');
+const automaticHeadlinePlacement=[
+ 'FINAL HEADLINE PLACEMENT: For automatic placement, keep the main headline in the upper part or in clear space at one side. Do not place the entire headline in the bottom quarter or use a bottom banner as its only location. A quieter supporting part can extend lower when it still reads as one headline. Apply this rule even when a reference suggests a lower caption. Honor an explicit placement request from the current user.',
+ 'CENTERED PERSON: first look for room above the head or in the upper corners. If a layered treatment fits, set the headline visually behind the original foreground person. Mask only the overlapping lettering along the original silhouette; do not move, redraw or soften the person. Use subtle transparency only on the lettering when it helps the depth effect. Leave the face clear and every word readable; if the overlap hides meaningful strokes, place the headline above or in the upper-side space instead.',
+ 'THUMBNAIL-SIZE CHECK: before finishing this same edit, check the visual balance between the person, the headline and the surrounding space. Keep useful margins and readable lettering without enlarging an empty panel or dropping the headline to the bottom.'
+].join('\n');
 function baseCompletePrompt(input){
  if(input.additionalImageDataUrls?.length)return multiPhotoPrompt(input);
  const feedback=input.feedback?normalizeGenerationFeedback(input.feedback):null;
@@ -59,5 +64,6 @@ function baseCompletePrompt(input){
 
 export function completePrompt(input){
  const base=baseCompletePrompt(input),direction=batchArtInstructions(input);
- return direction?base+'\n'+direction:base;
+ const automatic=!input.revision&&(input.composition??'auto')==='auto';
+ return [base,direction,automatic?automaticHeadlinePlacement:''].filter(Boolean).join('\n');
 }

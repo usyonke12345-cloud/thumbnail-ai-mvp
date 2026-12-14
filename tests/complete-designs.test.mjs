@@ -14,7 +14,7 @@ const photograph=png(1280,720,[30,70,100,255]),input={title:'A calm morning',bri
 test('design recipes request different letterforms and headline zones, while preserving the photograph',()=>{
  const recipes=Object.values(COMPLETE_DESIGNS);
  assert.equal(new Set(recipes.map(x=>x.fontClass)).size,3);assert.equal(new Set(recipes.map(x=>x.layoutClass)).size,3);
- for(const [design,zone,font]of [['photo_focus','FULL-SCENE / BOTTOM CAPTION','humanist sans-serif'],['editorial','EDITORIAL / TOP HEADLINE','editorial serif'],['impact','SIDE HEADLINE / TYPOGRAPHIC HIERARCHY','condensed sans-serif']]){
+ for(const [design,zone,font]of [['photo_focus','FULL-SCENE / COMPACT HEADLINE','humanist sans-serif'],['editorial','EDITORIAL / TOP HEADLINE','editorial serif'],['impact','SIDE HEADLINE / TYPOGRAPHIC HIERARCHY','condensed sans-serif']]){
   const prompt=completePrompt({...input,design,composition:'auto'});
   assert.match(prompt,new RegExp(zone));assert.ok(prompt.includes(font));
   assert.match(prompt,/Do not isolate or reposition a person, repaint skin/);
@@ -27,14 +27,32 @@ test('design recipes request different letterforms and headline zones, while pre
 
 test('automatic art direction considers photographic space and video context without restricting the result to three recipes',async()=>{
  const automatic=validateComplete({...input,headlineMode:'auto',headline:null,design:'auto',composition:'auto'}),prompt=completePrompt(automatic);
- assert.match(prompt,/AUTO ART DIRECTION/);assert.match(prompt,/faces, hands and important objects/);assert.match(prompt,/unobstructed low-detail space/);assert.match(prompt,/topic and mood/);assert.match(prompt,/left, right, upper and lower headline zones/);assert.match(prompt,/not a closed list/);assert.match(prompt,/Do not create empty space by relocating/);assert.match(prompt,/broad cloudy blur/);assert.ok(!prompt.includes('DESIGN RECIPE:'));
+ assert.match(prompt,/AUTO ART DIRECTION/);assert.match(prompt,/faces, hands and important objects/);assert.match(prompt,/unobstructed low-detail space/);assert.match(prompt,/topic and mood/);assert.match(prompt,/upper, left and right headline zones/);assert.match(prompt,/not a closed list/);assert.match(prompt,/Do not create empty space by relocating/);assert.match(prompt,/broad cloudy blur/);assert.ok(!prompt.includes('DESIGN RECIPE:'));
  let calls=0;const provider=createOpenAIBackgroundProvider({env:{OPENAI_API_KEY:'fake-test-key',OPENAI_IMAGE_ENABLED:'true'},fetchImpl:async(url,{body})=>{
   calls++;assert.match(url,/images\/edits$/);assert.equal(body.get('n'),'1');assert.equal(body.get('quality'),'medium');assert.equal(body.get('model'),'gpt-image-2.6-sunburst');assert.equal(body.get('prompt'),prompt);assert.deepEqual(Buffer.from(await body.get('image[]').arrayBuffer()),photograph);
   return new Response(JSON.stringify({data:[{b64_json:png(1536,864).toString('base64')}]}));
  }});
  await provider(automatic);await assert.rejects(()=>provider(automatic),e=>e.code==='GENERATION_LIMIT');assert.equal(calls,1);
  for(const [composition,marker]of [['text_left','left-headline'],['text_right','right-headline'],['text_top','top-headline']]){
-  const fixed=completeDesignInstructions('auto',composition);assert.ok(fixed.includes(marker));assert.ok(!fixed.includes('Consider left, right, upper and lower'));assert.match(fixed,/explicit placement is a user constraint/);
+  const fixed=completeDesignInstructions('auto',composition);assert.ok(fixed.includes(marker));assert.ok(!fixed.includes('Consider upper, left and right'));assert.match(fixed,/explicit placement is a user constraint/);
+ }
+});
+
+test('automatic placement balances a centered person with upper or layered type without overriding fixed placement or revisions',()=>{
+ const extra=dataUrl(png(1280,720,[70,30,40,255]));
+ for(const additionalImageDataUrls of [undefined,[extra]]){
+  const base={...input,additionalImageDataUrls,design:'photo_focus',composition:'auto',referenceMode:'off'};
+  const prompt=completePrompt(base);
+  assert.match(prompt,/Do not place the entire headline in the bottom quarter/);
+  assert.match(prompt,/CENTERED PERSON: first look for room above the head or in the upper corners/);
+  assert.match(prompt,/visually behind the original foreground person/);
+  assert.match(prompt,/Mask only the overlapping lettering/);
+  assert.match(prompt,/Leave the face clear and every word readable/);
+  assert.doesNotMatch(prompt,/Put a compact, left-aligned headline in the lower quarter|with a compact lower caption/);
+  assert.doesNotMatch(completePrompt({...base,composition:'text_right'}),/FINAL HEADLINE PLACEMENT/);
+  const revision=completePrompt({...base,revision:{instruction:'文字色だけ変更',parentImageId:'previous',imageDataUrl:dataUrl(png())}});
+  assert.doesNotMatch(revision,/FINAL HEADLINE PLACEMENT/);
+  assert.match(revision,/previous headline zone/);
  }
 });
 

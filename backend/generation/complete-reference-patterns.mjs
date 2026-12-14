@@ -1,6 +1,6 @@
 // Abstract spatial/type relationships observed in public thumbnails. No source
 // images, video text, channel names, private reviews or measured font claims.
-export const REFERENCE_PATTERN_LIBRARY_VERSION='single-photo-reference-0.1.0';
+export const REFERENCE_PATTERN_LIBRARY_VERSION='single-photo-reference-0.1.1';
 export const COMPLETE_REFERENCE_PATTERNS=Object.freeze([
  {id:'lower_sentence',sources:['TPZ6oLhIOjM','YlMdGxoY4hs'],
   typography:'Upright bold Gothic or sans-serif, open counters, solid strokes; white or neutral lettering with a thin dark edge only if needed.',
@@ -55,10 +55,10 @@ export function completeReferencePatternInstructions({design='auto',composition=
  if(design!=='auto'||composition!=='auto'||revision)return '';
  return [
   `REFERENCE PATTERN LIBRARY: ${REFERENCE_PATTERN_LIBRARY_VERSION}. These are abstract observed design relationships, not proven high-performing templates or learned model weights.`,
-  'Select typography AND placement together from the conditional candidates below, using the actual attached photograph, current headline meaning and desired atmosphere. These are candidate directions, not nine images to render.',
+  'Select typography AND placement together from the conditional candidates below, using the actual attached photograph, current headline meaning and desired atmosphere. Compare the candidates internally and render one image.',
   'First inspect occupied areas and existing clear space. Internally compare two or three feasible candidates with different letterform or placement treatments; choose one coherent treatment for this image. Do this inside this single edit, not through extra calls, a random rotation, or new panels. If only one zone is feasible, preserve it and choose context-appropriate lettering rather than moving the person just for variety.',
   'The lettering should visibly reflect the chosen family: Gothic, serif/Mincho, or genuinely readable personal handwriting. Do not turn every family into the same oversized bold Gothic block with a yellow key phrase. A single neutral color can be sufficient; select an accent only when it clarifies the message. The explicit atmosphere and photo preservation constraints take priority.',
-  ...COMPLETE_REFERENCE_PATTERNS.map(({id,typography,layout,when,avoid})=>JSON.stringify({id,typography,layout,suitableWhen:when,avoid})),
+  ...COMPLETE_REFERENCE_PATTERNS.filter(({id})=>id!=='lower_sentence').map(({id,typography,layout,when,avoid})=>JSON.stringify({id,typography,layout,suitableWhen:when,avoid})),
   'Use only a candidate whose conditions are met. If none is feasible, use a simple readable headline in existing clear space; do not manufacture space, add another photo, invent events or discard the meaningful headline. Manual headline text remains exact. Do not render candidate IDs, reference information or explanation text.',
   'No reference image is attached: borrow only these abstract letterform and spatial relationships. Do not imitate a particular person, channel identity, wording or scene. The chosen family and its successful rendering are not being reported as measured metadata.'
  ].join('\n');

@@ -45,9 +45,9 @@ export const COMPLETE_PATTERN_SEEDS=Object.freeze([
 ].map(x=>Object.freeze({...x,status:'experimental'})));
 export const COMPLETE_DESIGNS=Object.freeze({
  photo_focus:Object.freeze({
-  label:'写真を主役にする',fontLabel:'直立したすっきりしたサンセリフ',layoutLabel:'写真全面＋下部の短い見出し',fontClass:'design-sans',layoutClass:'design-bottom',
+  label:'写真を主役にする',fontLabel:'直立したすっきりしたサンセリフ',layoutLabel:'写真全面＋上か脇の短い見出し',fontClass:'design-sans',layoutClass:'design-inset-top',
   typography:'Use upright humanist sans-serif lettering with straight baselines, open counters and medium weight, similar to Helvetica or Arial. Use Japanese Gothic letterforms for Japanese text. No italics, rounded bubble letters, comic lettering, brush strokes, exaggerated outlines or extruded 3D letters.',
-  placement:'FULL-SCENE / BOTTOM CAPTION: keep the attached photographic scene full-bleed. Put a compact, left-aligned headline in the lower quarter, with about 5% inset from the frame edges. Keep the upper three quarters primarily photographic. Use only a subtle local dark gradient behind the words when needed; no separate portrait cut-out or large side panel.',
+  placement:'FULL-SCENE / COMPACT HEADLINE: keep the attached photographic scene full-bleed. Use a compact headline in clear space above or beside the subject, with about 5% inset from the frame edges. Keep the photo dominant. Use only a subtle local dark gradient behind the words when needed; no separate portrait cut-out or large side panel.',
   treatment:'Keep the existing environmental context, perspective and natural photographic colors. Only crop or scale the whole photograph; do not isolate or relocate the person.'
  }),
  editorial:Object.freeze({
@@ -90,14 +90,14 @@ export function completeDesignInstructions(design='auto',composition='auto',{rev
  const describe=(id,value)=>[
   `DESIGN RECIPE: ${id}`,
   `TYPOGRAPHY: ${value.typography}`,
-  `LAYOUT: ${override?`${override.prompt} This explicit placement replaces the recipe's default headline zone. Do not also add a top strip or bottom caption.`:value.placement}`,
+  `LAYOUT: ${override?`${override.prompt} This explicit placement replaces the recipe's default headline zone. Do not also add a top strip or bottom caption.`:revision?'Keep the previous headline zone unless the revision asks to change it.':value.placement}`,
   `PHOTOGRAPH: ${value.treatment}`
  ].join('\n');
  return recipe?describe(design,recipe):[
   'AUTO ART DIRECTION: inspect the attached photograph and video context, then choose a composition suited to this actual image. The user has not selected a design recipe.',
   'PHOTO: identify the actual subject, faces, hands and important objects, their occupied areas, and unobstructed low-detail space. Keep the photographed scene and subject positions intact. Do not create empty space by relocating a person or inventing a background.',
   'CONTEXT: match the typography and visual hierarchy to the topic and mood in the video title and brief. Quiet everyday or travel footage needs restrained lettering; a tutorial may need stronger hierarchy. Do not assume every video needs dramatic advertising.',
-  `LAYOUT: ${override?`${override.prompt} This explicit placement is a user constraint; choose type size and line breaks to fit that zone without covering faces or key objects.`:'Consider left, right, upper and lower headline zones, and choose the feasible zone that best preserves the subject and scene while keeping the words legible. Choose text size, line breaks, alignment and safe margins for the available space. Do not always default to a top strip, bottom caption or side billboard.'}`,
+  `LAYOUT: ${override?`${override.prompt} This explicit placement is a user constraint; choose type size and line breaks to fit that zone without covering faces or key objects.`:revision?'Keep the previous headline zone unless the revision asks to change it.':'Consider upper, left and right headline zones. Choose the zone that best preserves the subject and scene while keeping the words legible. Fit text size, line breaks, alignment and safe margins to the available space.'}`,
   'TYPOGRAPHY: choose one coherent font style and weight to suit the context, headline length and photographic space. Readable sans-serif, serif/Mincho or condensed bold are examples, not a closed list of three templates. Do not select a layout by a preset rotation or merely recolor the same poster.',
   'TYPESETTING BASELINE: construct the chosen letterform family faithfully, with open counters and sturdy readable strokes. Gothic uses consistent typeset strokes; serif/Mincho uses visible serifs and moderate stroke contrast; personal hand-lettering must stay readable. Do not flatten all families into bold Gothic or choose decorative script solely because the content is calm. Font descriptions are visual directions, not a font-file guarantee. Avoid brush distress, swollen glyphs, extreme skew, 3D extrusion and layered sticker outlines.',
   'HIERARCHY: use one meaningful headline with a clear reading order. Depending on its chosen family it may be one equally weighted line, a compact two-line block, or a main phrase with a quieter necessary lead-in. Use size, weight and spacing coherently rather than always the same two-tier poster. Keep enough type size to read; quiet does not mean vague or tiny. White, dark or warm neutral lettering and an optional restrained accent are available. Neither a yellow key phrase nor a second text color is mandatory. Add a thin edge or soft short shadow only where local contrast requires it.',
