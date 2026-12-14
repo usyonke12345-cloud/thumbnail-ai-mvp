@@ -1,13 +1,29 @@
 import {validateDraft,loadDraft as readDevelopmentDraft} from './editor-draft.js';
+import {additionalPhotoInputs,sourcePhotoInputs} from '../shared/multi-photo.mjs';
+
+function revisionSource(value){
+ if(!value||typeof value.parentImageId!=='string'||!/^[a-zA-Z0-9_-]{1,200}$/.test(value.parentImageId))return null;
+ try{
+  additionalPhotoInputs([value.sourceImageDataUrl]);
+  const [, ...additionalImageDataUrls]=sourcePhotoInputs({imageDataUrl:value.sourceImageDataUrl,additionalImageDataUrls:value.additionalImageDataUrls});
+  const {title,brief,headline,headlineMode,visualIntent}=value.input;
+  if(typeof title!=='string'||!title.trim()||title.length>120||typeof brief!=='string'||brief.length>1000||typeof visualIntent!=='string'||visualIntent.length>600)return null;
+  if(!['auto','manual'].includes(headlineMode)||headlineMode==='manual'&&(typeof headline!=='string'||!headline.trim()||[...headline].length>80))return null;
+  const {parentImageId,sourceImageDataUrl,design,composition,projectName}=value;
+  return {parentImageId,sourceImageDataUrl,additionalImageDataUrls,input:{title,brief,headline:headlineMode==='auto'?null:headline,headlineMode,visualIntent},design,composition,projectName};
+ }catch{return null;}
+}
 
 // Public editing has its own draft. Import the old draft once, without writing
 // to it or carrying development-only A freezes and feedback into generation.
 export function publicDraft(value){
  const draft=validateDraft(value),portrait=draft.layout==='portrait';
- return validateDraft({...draft,layout:'single',referenceMode:'required',validationA:null,
+ const result=validateDraft({...draft,layout:'single',referenceMode:'required',validationA:null,
   feedbackSettings:{...draft.feedbackSettings,enabled:false},
   files:portrait?[draft.files[1],draft.files[0]]:draft.files,
   settings:portrait?[draft.settings[1],draft.settings[0]]:draft.settings});
+ const source=result.result&&revisionSource(value.resultSource);
+ return source?{...result,resultSource:source}:result;
 }
 export function createPublicDraftSession({storage,readLegacy=readDevelopmentDraft}){
  return {

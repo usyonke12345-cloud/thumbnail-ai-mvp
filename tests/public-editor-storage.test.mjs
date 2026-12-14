@@ -9,6 +9,42 @@ import {png,dataUrl} from './helpers/complete-png.mjs';
 const draft=()=>({version:1,layout:'single',settings:[{zoom:1,x:.5,y:.5},{zoom:1.5,x:.3,y:.7}],files:[new Blob(['main'],{type:'image/png'}),new Blob(['second'],{type:'image/jpeg'})],title:'保存済みの動画',headline:'保存済みの見出し',visualIntent:'落ち着いた雰囲気',headlineMode:'manual',design:'editorial',referenceMode:'off',feedbackSettings:{enabled:true,scope:'project',reviewerId:'r01',excluded:[]},result:{imageDataUrl:dataUrl(png()),generation_version:'ai-complete-0.16.3',limitations:['以前の画像です']}});
 const memory=()=>{let current=null,initialized=false;return {load:async()=>structuredClone(current),initialized:async()=>initialized,initialize:async value=>{if(!initialized){current=structuredClone(value);initialized=true;}return structuredClone(current);},save:async value=>{current=structuredClone(value);initialized=true;},clear:async()=>{current=null;initialized=true;}};};
 
+test('the public draft retains the original input paired with the finished image after the current title changes',async()=>{
+ const source={parentImageId:'production-123',sourceImageDataUrl:dataUrl(png(1280,720)),additionalImageDataUrls:[],input:{title:'元の動画',brief:'元の内容',headline:null,headlineMode:'auto',visualIntent:'元の雰囲気'},design:'auto',composition:'auto',projectName:''};
+ const session=createPublicDraftSession({storage:memory(),readLegacy:async()=>null});
+ await session.save({...draft(),title:'編集中の別の動画',resultSource:source});
+ const restored=await session.load();
+ assert.equal(restored.title,'編集中の別の動画');
+ assert.deepEqual(restored.resultSource,source);
+ await session.save({...restored,result:null});
+ assert.equal((await session.load()).resultSource,undefined);
+});
+
+test('the public result action prepares an explicit revision comment without generating or spending a credit',async()=>{
+ const code=await readFile(new URL('../frontend/editor.js',import.meta.url),'utf8');
+ const action=code.slice(code.indexOf('function addRevisionAction('),code.indexOf('function showRevisionAction('));
+ const comment=code.slice(code.indexOf('function revisionComment('),code.indexOf('function updateCompletedResultStatus('));
+ const element=()=>({children:[],append(...items){this.children.push(...items);},setAttribute(){},addEventListener(_name,callback){this.click=callback;},focus(){}});
+ const source={parentImageId:'production-123',sourceImageDataUrl:'original'};
+ const root=element(),result={imageDataUrl:'completed'},prepared=[];
+ const scope={document:{createElement:element,querySelector:()=>({disabled:false})},prepareRevision:async request=>prepared.push(request)};
+ runInNewContext(action+comment,scope);
+ scope.addRevisionAction(root,result,source);
+ const panel=root.children[0],[summary,label,button,message]=panel.children,[input]=label.children;
+ assert.equal(summary.textContent,'この画像を作り直す');
+ input.value='  ';
+ await button.click();
+ assert.match(message.textContent,/入力/);
+ assert.equal(prepared.length,0);
+ input.value=' 見出しを上へ。\n色は白。 ';
+ await button.click();
+ assert.equal(prepared.length,1);
+ assert.equal(prepared[0].instruction,'見出しを上へ。 色は白。');
+ assert.equal(prepared[0].image.id,source.parentImageId);
+ assert.equal(prepared[0].image.result,result);
+ assert.equal(prepared[0].group,source);
+});
+
 test('public migration preserves photos and result while keeping the development freeze and feedback only in the original draft',async()=>{
  const legacy=draft();legacy.layout='portrait';legacy.validationA=await freezeValidationA({title:'確認用動画',headlineMode:'auto',headline:null,brief:'',visualIntent:'自然な写真',imageDataUrl:dataUrl(png(1280,720)),referenceMode:'off'});
  const before=structuredClone(legacy),storage=memory();let reads=0;

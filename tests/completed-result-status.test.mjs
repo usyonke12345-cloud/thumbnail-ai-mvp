@@ -12,10 +12,14 @@ const old={imageDataUrl:dataUrl(png()),generation_version:'ai-complete-0.6.1',li
 const latest={imageDataUrl:dataUrl(png(1536,864,[80,100,120,255])),generation_version:'ai-complete-0.7.0',limitations:[]};
 function app({isPublicEditor=false}={}){
  let callback,calls=0,fail=true,saveFails=false,response=latest,clock=0,savedOptions;const finishes=[];const nodes={};
- for(const id of ['ai-result','ai-source','ai-title','ai-brief','ai-headline-mode','ai-design','ai-composition','ai-visual-intent','ai-consent','ai-complete','clear-draft','project-name'])nodes['#'+id]={children:[],value:'',checked:false,disabled:false,replaceChildren(...children){this.children=children;},addEventListener(type,fn){callback=fn;}};
+ for(const id of ['ai-result','ai-source','ai-title','ai-brief','ai-headline-mode','ai-design','ai-composition','ai-visual-intent','ai-consent','ai-complete','clear-draft','project-name'])nodes['#'+id]={children:[],value:'',checked:false,disabled:false,append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;},addEventListener(type,fn){callback=fn;}};
  Object.assign(nodes['#ai-title'],{value:'Artificial story'});nodes['#ai-headline-mode'].value='auto';nodes['#ai-design'].value=nodes['#ai-composition'].value='auto';
  const notice=()=>nodes['#ai-result'].children.find(n=>n.id==='ai-result-status');
  const scope={hashBytes,fromDataUrl,document:{querySelector:id=>id==='#ai-result-status'?notice():nodes[id],createElement:tag=>tag==='canvas'?{getContext:()=>({drawImage(){}}),toDataURL:()=>dataUrl(png(1280,720))}:{tag,children:[],textContent:'',setAttribute(){}}},completedResult:null,createImageSaveControls(){},downloadLocal(){},feedbackText:()=>'',activeRevision:null,validationA:{record:()=>null,headers:async()=>({})},layout:{value:'single'},photos:[{naturalWidth:1280,naturalHeight:720}],settings:[{zoom:1,x:.5,y:.5}],cropPlacement:()=>({x:0,y:0,width:1280,height:720}),headline:{value:''},aiStatus:{textContent:''},completeGallery:{rememberLegacy:async()=>{},preflight:async()=>{},remember:async()=>{if(saveFails)throw new Error('Synthetic storage failure');}},performance,AbortController,setTimeout,clearTimeout,scheduleDraft(){},checkAIStatus:async()=>{},fetch:async()=>{calls++;assert.match(notice().textContent,/生成中.*前回/);return new Response(JSON.stringify(fail?{error:{message:'Synthetic API failure'}}:response),{status:fail?502:200});}};
+ const createElement=scope.document.createElement;
+ scope.document.createElement=tag=>Object.assign(createElement(tag),{append(...children){this.children.push(...children);},addEventListener(){}});
+ scope.completeGallery.imageId=()=> 'attempt-1';
+ scope.completedSource=null;
  scope.isPublicEditor=isPublicEditor;runInNewContext(display+handler,scope);
  scope.performance={now:()=>clock};scope.createImageSaveControls=()=>{clock+=200;};scope.completeGallery.remember=async(p,d,o)=>{clock+=300;savedOptions=o;if(saveFails)throw new Error('Synthetic storage failure');};scope.attemptHistory={start:async()=> 'attempt-1',finish:async(id,value)=>finishes.push({id,...value})};
  const fetchResponse=scope.fetch;scope.fetch=async(...args)=>{clock+=100;return fetchResponse(...args);};
@@ -43,6 +47,7 @@ test('actual editor records image receive time before rendering and saving, and 
 
 test('public generation points to creation history and keeps the newly received PNG downloadable after a history save failure',async()=>{
  const a=app({isPublicEditor:true});a.show(old,'restored');a.setResponse(latest);await a.click();assert.equal(a.calls(),1);assert.match(a.scope.aiStatus.textContent,/制作履歴に保存/);
+ assert.ok(a.nodes['#ai-result'].children.some(node=>node.tag==='details'&&node.children[0].textContent==='この画像を作り直す'));
  a.setResponse(latest,{storageFailure:true});await a.click();assert.equal(a.calls(),2);assert.match(a.notice().textContent,/今回APIから受け取った.*制作履歴への保存に失敗/);assert.equal(a.nodes['#ai-result'].children.find(n=>n.tag==='a').href,latest.imageDataUrl);
 });
 test('attempt export reads the latest stored attempt without writes or images, and refuses a stale export when storage cannot be read',async()=>{

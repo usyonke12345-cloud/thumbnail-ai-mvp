@@ -98,6 +98,10 @@
 .editor-page #revision-tools h2{font-size:16px}
 .editor-page #revision-tools p{font-size:14px}
 .editor-page #revision-tools img{border-radius:6px}
+.editor-page .result-revision{margin-top:14px;padding:12px;background:var(--studio-raised);border:1px solid var(--studio-line);border-radius:9px}
+.editor-page .result-revision summary{width:fit-content;cursor:pointer;font-weight:700;color:var(--studio-accent)}
+.editor-page .result-revision textarea{width:100%}
+.editor-page .result-revision p:empty{display:none}
 .editor-page .generation-panel>label:first-child{margin-top:0}
 .editor-page .send-details{margin:13px 0}
 .editor-page .send-details summary{font-size:14px;min-height:35px;padding-block:8px}

@@ -48,7 +48,7 @@
 </div>
 </details>
 </details>
-<section id="revision-tools" hidden><h2>生成済み画像の修正</h2><div id="revision-preview"></div><label>修正する点<textarea id="revision-instruction" maxlength="300" rows="2"></textarea></label><button id="cancel-revision" type="button">修正元の指定を外す</button><p>元写真と前の完成PNGを参考に、1枚を作り直します。元画像は比較一覧に残ります。修正生成も有料で、画像入力が増えるため初回生成と実費が異なる場合があります。</p></section>
+<section id="revision-tools" hidden><h2>作り直しの内容</h2><div id="revision-preview"></div><label>修正コメント<textarea id="revision-instruction" maxlength="300" rows="3" placeholder="例：見出しを上へ。写真の色はそのまま。"></textarea></label><button id="cancel-revision" type="button">修正元を外す</button><p>元写真、前の完成画像、修正コメントを送信し、修正版を1枚作ります。元の完成画像も制作履歴に残ります。</p></section>
 </section>
 <section class="editor-card generation-panel" aria-label="生成する">
 <h2>生成</h2>
@@ -60,7 +60,7 @@
 <p class="field-hint">1案は1枚分、3案は3枚分の生成枠を使います。</p>
 <div id="editor-active-settings" aria-live="polite" hidden></div>
 <details class="editor-disclosure send-details"><summary>送信内容・料金について</summary>
-<p>メインと追加で選んだ写真すべて・タイトル・任意の動画内容・仕上がりのイメージ・見出しの指定・修正元の完成画像・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像を、サムネ工房のAPIを通じて外部の画像生成サービスへ送信し、選んだ枚数を有料で生成します。</p>
+<p>メインと追加で選んだ写真すべて・タイトル・任意の動画内容・仕上がりのイメージ・見出しの指定・修正元の完成画像・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像を、サムネ工房のAPIを通じて外部の画像生成サービスへ送信し、選んだ枚数を有料で生成します。作り直しには、修正コメントも送ります。</p>
 <p id="ai-count-description">自動設定の3案は、自然な写真・余白のある上品な誌面・見どころが伝わる明快なデザインを依頼します。写真の寄り方や組み合わせ、字体、文字の色・図形を変え、共通のイメージと加工範囲を守ります。手動の字体・構図は優先します。生成に失敗した案も料金が発生する場合があります。</p>
 <p>写真・入力内容・完成画像の下書きを、このブラウザーに自動保存します。利用できる写真を選んでください。共有PCでは保存済み素材に注意してください。</p>
 <p>人物は元写真に写っている人だけを使うよう指示します。AI編集で文字・顔・背景が変わる場合があるため、完成画像をご確認ください。</p>

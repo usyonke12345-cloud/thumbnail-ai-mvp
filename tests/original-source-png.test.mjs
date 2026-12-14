@@ -21,7 +21,15 @@ test('an uncropped native-size PNG is sent byte-for-byte; crop, size, JPEG and r
  const a=app();assert.deepEqual(Buffer.from(fromDataUrl((await a.scope.captureAIInput()).imageDataUrl)),original);
  for(const options of [{zoom:1.2},{width:1920},{file:new Blob([original],{type:'image/jpeg'})},{file:new Blob(['not a PNG'],{type:'image/png'})}])assert.equal((await app(options).scope.captureAIInput()).imageDataUrl,raster);
  const revision={sourceImageDataUrl:dataUrl(png(1280,720,[1,2,3,255])),imageDataUrl:dataUrl(png()),parentImageId:'parent'};
- assert.equal((await app({revision}).scope.captureAIInput()).imageDataUrl,revision.sourceImageDataUrl);
+ const edit=app({revision});
+ edit.scope.isPublicEditor=true;
+ await assert.rejects(()=>edit.scope.captureAIInput(),/修正コメント/);
+ edit.nodes['#revision-instruction'].value=' 文字を上へ。\n写真はそのまま。 ';
+ const request=await edit.scope.captureAIInput();
+ assert.equal(request.imageDataUrl,revision.sourceImageDataUrl);
+ assert.equal(request.revision.imageDataUrl,revision.imageDataUrl);
+ assert.equal(request.revision.instruction,'文字を上へ。 写真はそのまま。');
+ assert.equal(request.referenceMode,'off');
 });
 
 test('reading the original source locks paid dispatch before await and freezes text while the file is being read',async()=>{

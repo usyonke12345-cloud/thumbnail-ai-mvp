@@ -51,8 +51,14 @@ export async function createOperatorPreview({accounts,root,email,apiKey,fetchIma
    return {...generate.getStatus(),calls,maxCalls:Math.min(attemptLimit,calls+credits.available),operatorPreview:true};
   },
   async complete(body){
-   if(body.additionalImageDataUrls?.length||body.revision||body.feedback){
-    throw new ApiError(400,'INVALID_INPUT','試験生成は写真1枚を使います。追加写真・修正元・評価メモを外してください。');
+   if(body.additionalImageDataUrls?.length||body.feedback){
+    throw new ApiError(400,'INVALID_INPUT','試験生成は元写真1枚を使います。追加写真と評価メモを外してください。');
+   }
+   if(body.revision){
+    const parent=accounts.store.image(account.id,body.revision.parentImageId);
+    if(!parent||!Buffer.from(body.revision.imageDataUrl.slice(22),'base64').equals(parent)){
+     throw new ApiError(400,'INVALID_REVISION','制作履歴から修正元の完成画像を確認できませんでした。');
+    }
    }
    if(await usedAttempts()>=attemptLimit)throw limitError();
    return generateComplete({...body,referenceMode:'off'},{generate});

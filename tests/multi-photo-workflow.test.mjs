@@ -90,7 +90,7 @@ test('multi-photo A snapshot and receipt bind source order and ZIP carries every
 
 test('revision preparation restores every normalized input photo before applying the next draft',async()=>{
  const state=await gallery(),source=await readFile(new URL('../frontend/editor.js',import.meta.url),'utf8'),code=source.slice(source.indexOf('async function prepareRevision('),source.indexOf("document.querySelector('#cancel-revision')"));let applied;
- const nodes={'#clear-draft':{disabled:false},'#editor-workspace':{disabled:false},'#revision-tools':{scrollIntoView(){}}};const scope={File,Blob,fromDataUrl:u=>Buffer.from(u.slice(22),'base64'),captureCurrentDraft:draft,document:{querySelector:id=>nodes[id]},completedResult:null,applyImportedDraft:async d=>applied=d};
+ const nodes={'#clear-draft':{disabled:false},'#editor-workspace':{disabled:false},'#revision-instruction':{focus(){}}};const scope={File,Blob,fromDataUrl:u=>Buffer.from(u.slice(22),'base64'),captureCurrentDraft:draft,document:{querySelector:id=>nodes[id]},completedResult:null,completedSource:null,usePlan:{checked:false},checkAIStatus:async()=>{},applyImportedDraft:async d=>applied=d};
  runInNewContext(code+';globalThis.prepare=prepareRevision;',scope);await scope.prepare({group:state.groups[0],image:state.images[0],instruction:'少し穏やかに'});
  assert.deepEqual(Array.from(applied.additionalPhotos,x=>x.imageDataUrl),urls.slice(1));assert.equal(applied.revision.sourceImageDataUrl,urls[0]);assert.equal(applied.revision.parentImageId,state.images[0].id);assert.equal(nodes['#editor-workspace'].disabled,false);
 });

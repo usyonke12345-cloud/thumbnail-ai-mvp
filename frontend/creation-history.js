@@ -49,6 +49,9 @@ export function createCreationHistory({root,document=globalThis.document,storage
  search.addEventListener('input',render);
  refresh.addEventListener('click',async()=>{refresh.disabled=true;try{ready=reload();await ready;}catch(error){status.textContent='制作履歴を更新できません：'+error.message;}finally{refresh.disabled=false;}});
  return {get ready(){return ready;},
+  imageId({jobId,imageSha256,id}){
+   return state.images.find(item=>item.imageSha256===imageSha256&&(storage.remote?item.groupId===jobId:item.id===id))?.id;
+  },
   async readForFeedback(){await ready;return read();},
   async preflight(payload,name,count=1){await ready;if(storage.remote){await storage.checkCapacity(count);return;}state=await read();await checkGenerationCapacity(state,payload,name,count);},
   async remember(payload,result,options){await ready;state=await storage.add(storage.remote?undefined:await createEntry(payload,result,options));render();return state.added;},

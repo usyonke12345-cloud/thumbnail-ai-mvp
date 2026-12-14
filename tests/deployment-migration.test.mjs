@@ -61,16 +61,24 @@ for(const successful of [true,false]){
   const ownerEmail='operator@example.test';
   const activeEnv={...env,THUMBNAIL_PREVIEW_OPERATOR_EMAIL:ownerEmail,THUMBNAIL_PREVIEW_IMAGE_API_KEY:'sk-synthetic-only'};
   const source=dataUrl(png(1280,720)),output=png();
+  const revisedOutput=png(1536,864,[20,40,60,255]);
+  const instruction='元写真の色はそのまま、見出しを上へ移動';
   let calls=0,app;
   const fetchImage=async(url,options)=>{
    calls++;
    assert.equal(url,'https://api.openai.com/v1/images/edits');
    assert.equal(options.redirect,'error');
    assert.equal(options.body.get('n'),'1');
-   assert.equal(options.body.getAll('image[]').length,1);
+   const images=options.body.getAll('image[]'),revising=successful&&calls===2;
+   assert.equal(images.length,revising?2:1);
+   if(revising){
+    assert.deepEqual(Buffer.from(await images[0].arrayBuffer()),Buffer.from(source.slice(22),'base64'));
+    assert.deepEqual(Buffer.from(await images[1].arrayBuffer()),output);
+    assert.ok(options.body.get('prompt').includes(instruction));
+   }
    const receipt='operator-image-preview-attempt'+(calls===1?'':`-${calls}`);
    assert.ok((await stat(join(root,receipt))).isFile());
-   return successful?Response.json({data:[{b64_json:output.toString('base64')}]}):new Response('',{status:500});
+   return successful?Response.json({data:[{b64_json:(revising?revisedOutput:output).toString('base64')}]}):new Response('',{status:500});
   };
   try{
    app=await startDeployment({env:activeEnv,listen:false,fetchImage});
@@ -114,14 +122,34 @@ for(const successful of [true,false]){
    }
    assert.equal(app.accounts.store.balance(owner.id).used,successful?1:0);
    assert.equal(app.accounts.store.history(owner.id).images.length,successful?1:0);
+   const revision=successful?{parentImageId:app.accounts.store.history(owner.id).images[0].id,imageDataUrl:dataUrl(output),instruction}:null;
    assert.equal((await health(ownerHeaders)).calls,1);
    await app.close();
    app=await startDeployment({env:activeEnv,listen:false,fetchImage});
    request=await listenForPreview(app,new URL(origin).host);
    assert.equal((await health(ownerHeaders)).calls,1);
    assert.equal((await health(ownerHeaders)).maxCalls,10);
+   if(revision){
+    for(const invalid of [{...revision,parentImageId:randomUUID()},{...revision,imageDataUrl:dataUrl(revisedOutput)}]){
+     const rejected=await generate(ownerHeaders,{input:{...body,revision:invalid}});
+     assert.equal(rejected.status,400);
+     assert.equal((await rejected.json()).error.code,'INVALID_REVISION');
+    }
+    assert.equal(calls,1);
+    assert.equal(app.accounts.store.balance(owner.id).available,9);
+   }
    for(let expectedCalls=2;expectedCalls<=10;expectedCalls++){
-    assert.equal((await generate(ownerHeaders)).status,successful?200:502);
+    const revising=revision&&expectedCalls===2;
+    const result=await generate(ownerHeaders,revising?{input:{...body,revision}}:undefined);
+    assert.equal(result.status,successful?200:502);
+    if(revising){
+     const saved=await result.json();
+     assert.equal(saved.revision.parentImageId,revision.parentImageId);
+     assert.equal(saved.imageDataUrl,dataUrl(revisedOutput));
+     const productions=app.accounts.store.history(owner.id).images;
+     assert.equal(productions.length,2);
+     assert.ok(productions.some(row=>row.id===revision.parentImageId));
+    }
     assert.equal(calls,expectedCalls);
    }
    assert.equal((await health(ownerHeaders)).calls,10);

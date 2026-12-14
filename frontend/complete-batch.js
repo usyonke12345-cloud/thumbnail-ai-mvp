@@ -1,6 +1,6 @@
 import {hashBytes,fromDataUrl} from './local-archive.js';
 
-export async function runThreeVariants({payload,projectName,gallery,history,root,onResult,onStatus,galleryName='比較一覧',document=globalThis.document,fetchImpl=globalThis.fetch}){
+export async function runThreeVariants({payload,projectName,gallery,history,root,onResult,onSaved,onStatus,galleryName='比較一覧',document=globalThis.document,fetchImpl=globalThis.fetch}){
  const ids=[];
  const finished=new Set();
  const started=performance.now();
@@ -58,7 +58,9 @@ export async function runThreeVariants({payload,projectName,gallery,history,root
    try{
     metadata.imageSha256=await hashBytes(fromDataUrl(result.imageDataUrl));
     onResult(result);
-    await gallery.remember({...payload,...item.settings},result,{id:ids[index],elapsedMs:imageElapsedMs,projectName});
+    const input={...payload,...item.settings};
+    await gallery.remember(input,result,{id:ids[index],elapsedMs:imageElapsedMs,projectName});
+    onSaved?.({input,result,jobId:data.accountGeneration?.jobId,imageSha256:metadata.imageSha256,id:ids[index],projectName,card});
     await finish(index,'success',metadata);
     card.append(element('p',galleryName+'へ保存しました。'));
    }catch(error){

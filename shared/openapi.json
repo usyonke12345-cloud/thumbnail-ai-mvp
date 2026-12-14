@@ -339,7 +339,7 @@
                       "imageDataUrl",
                       "parentImageId"
                     ],
-                    "description": "Optional revision: original photograph stays authoritative; previous completed PNG is a typography/layout reference. One paid edit produces one new PNG.",
+                    "description": "Optional revision: original photograph stays authoritative; previous completed PNG is a typography/layout reference. One paid edit produces one new PNG. For the operator preview, the parent ID and PNG bytes must match a saved production of the configured operator.",
                     "properties": {
                       "instruction": {
                         "type": "string",
