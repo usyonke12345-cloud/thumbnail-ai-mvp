@@ -55,9 +55,10 @@ async function checkAIStatus(){
    previewNotice.hidden=false;
    countControl.value='1';
    countControl.disabled=true;
-   control.disabled=s.busy||s.calls>0||s.maxCalls===0;
-   control.textContent=s.calls>0?'試験生成の上限に達しました':'試験画像を1枚生成（API料金あり）';
-   aiStatus.textContent=s.busy?'試験画像を生成中です。':s.calls>0?'画像APIの送信枠1回を使用済みです。制作履歴またはエラー表示をご確認ください。':s.maxCalls===0?'使える試験生成枠がありません。':'写真1枚と仕上がりのイメージを指定し、送信に同意して生成してください。';
+   const remaining=Math.max(0,s.maxCalls-s.calls);
+   control.disabled=s.busy||remaining===0;
+   control.textContent=remaining>0?`試験画像を1枚生成（API料金あり・残り${remaining}回）`:'使える試験生成枠は0回です';
+   aiStatus.textContent=s.busy?'試験画像を生成中です。':remaining===0?'使える試験生成枠がありません。制作履歴またはエラー表示をご確認ください。':'写真1枚と仕上がりのイメージを指定し、送信に同意して生成してください。';
    return;
   }
   const count=Number(countControl?.value??1);control.disabled=!s||!s.keyConfigured||!s.enabled||s.busy||s.calls+count>s.maxCalls;
