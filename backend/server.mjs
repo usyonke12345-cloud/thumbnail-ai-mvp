@@ -29,6 +29,7 @@ for(const [route,file] of [['/help','help.html'],['/en/help','help.en.html'],['/
 assets.set('/landing.css',['landing.css','text/css; charset=utf-8']);
 assets.set('/editor.css',['editor.css','text/css; charset=utf-8']);
 assets.set('/editor-shell.js',['editor-shell.js','text/javascript; charset=utf-8']);
+assets.set('/editor-revision.js',['editor-revision.js','text/javascript; charset=utf-8']);
 assets.set('/editor-dev',['editor-dev.html','text/html; charset=utf-8']);
 assets.set('/account',['account.html','text/html; charset=utf-8']);
 assets.set('/google-signin-logo.png',['assets/auth/google-g.png','image/png']);

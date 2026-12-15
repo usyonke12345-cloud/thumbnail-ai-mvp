@@ -94,14 +94,19 @@
 .editor-page #generation-plan-status{font-size:12px}
 .editor-page #generation-plan-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .editor-page #generation-plan-photos img{max-width:100%;border-radius:5px}
-.editor-page #revision-tools{margin-top:16px;padding:16px;background:var(--studio-raised);border:1px solid var(--studio-line);border-radius:9px}
-.editor-page #revision-tools h2{font-size:16px}
-.editor-page #revision-tools p{font-size:14px}
-.editor-page #revision-tools img{border-radius:6px}
-.editor-page .result-revision{margin-top:14px;padding:12px;background:var(--studio-raised);border:1px solid var(--studio-line);border-radius:9px}
-.editor-page .result-revision summary{width:fit-content;cursor:pointer;font-weight:700;color:var(--studio-accent)}
-.editor-page .result-revision textarea{width:100%}
-.editor-page .result-revision p:empty{display:none}
+.editor-page .result-revision{color:var(--studio-accent);margin:8px 8px 8px 0}
+.editor-page #revision-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:clamp(16px,4vw,24px);background:var(--studio-panel);color:var(--studio-ink);border:1px solid var(--studio-line);border-radius:14px}
+.editor-page #revision-dialog::backdrop{background:#090b0dd9}
+.editor-page #revision-dialog fieldset{min-width:0;margin:0;padding:0;border:0}
+.editor-page .revision-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.editor-page .revision-heading h2{margin:0}
+.editor-page #revision-title{margin:8px 0;overflow-wrap:anywhere}
+.editor-page #revision-image{display:block;width:100%;max-height:28vh;object-fit:contain;background:var(--studio-input);border-radius:8px;margin:0 0 16px}
+.editor-page #revision-comment{width:100%}
+.editor-page #revision-materials input{margin-top:5px}
+.editor-page #revision-generate{width:100%;min-height:48px;background:var(--studio-accent);color:var(--studio-panel);font-weight:700;margin-top:14px}
+.editor-page #revision-status{font-size:14px;overflow-wrap:anywhere}
+.editor-page #revision-status:empty{display:none}
 .editor-page .generation-panel>label:first-child{margin-top:0}
 .editor-page .send-details{margin:13px 0}
 .editor-page .send-details summary{font-size:14px;min-height:35px;padding-block:8px}

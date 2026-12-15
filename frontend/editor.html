@@ -48,7 +48,6 @@
 </div>
 </details>
 </details>
-<section id="revision-tools" hidden><h2>作り直しの内容</h2><div id="revision-preview"></div><label>修正コメント<textarea id="revision-instruction" maxlength="300" rows="3" placeholder="例：見出しを上へ。写真の色はそのまま。"></textarea></label><button id="cancel-revision" type="button">修正元を外す</button><p>元写真、前の完成画像、修正コメントを送信し、修正版を1枚作ります。元の完成画像も制作履歴に残ります。</p></section>
 </section>
 <section class="editor-card generation-panel" aria-label="生成する">
 <h2>生成</h2>
@@ -60,7 +59,7 @@
 <p class="field-hint">1案は1枚分、3案は3枚分の生成枠を使います。</p>
 <div id="editor-active-settings" aria-live="polite" hidden></div>
 <details class="editor-disclosure send-details"><summary>送信内容・料金について</summary>
-<p>メインと追加で選んだ写真すべて・タイトル・任意の動画内容・仕上がりのイメージ・見出しの指定・修正元の完成画像・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像を、サムネ工房のAPIを通じて外部の画像生成サービスへ送信し、選んだ枚数を有料で生成します。作り直しには、修正コメントも送ります。</p>
+<p>メインと追加で選んだ写真すべて・タイトル・任意の動画内容・仕上がりのイメージ・見出しの指定・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像を、サムネ工房のAPIを通じて外部の画像生成サービスへ送信し、選んだ枚数を有料で生成します。</p>
 <p id="ai-count-description">自動設定の3案は、自然な写真・余白のある上品な誌面・見どころが伝わる明快なデザインを依頼します。写真の寄り方や組み合わせ、字体、文字の色・図形を変え、共通のイメージと加工範囲を守ります。手動の字体・構図は優先します。生成に失敗した案も料金が発生する場合があります。</p>
 <p>写真・入力内容・完成画像の下書きを、このブラウザーに自動保存します。利用できる写真を選んでください。共有PCでは保存済み素材に注意してください。</p>
 <p>人物は元写真に写っている人だけを使うよう指示します。AI編集で文字・顔・背景が変わる場合があるため、完成画像をご確認ください。</p>
@@ -81,6 +80,24 @@
 </section>
 </div>
 <section id="creation-history" class="editor-card creation-history" aria-label="過去の制作履歴"><h2>過去の制作履歴</h2></section>
+<dialog id="revision-dialog" aria-labelledby="revision-dialog-title">
+ <form>
+  <fieldset>
+   <div class="revision-heading"><h2 id="revision-dialog-title">画像を作り直す</h2><button id="revision-close" type="button">閉じる</button></div>
+   <p id="revision-title"></p>
+   <img id="revision-image" alt="作り直す前のサムネイル">
+   <label>修正コメント<textarea id="revision-comment" maxlength="300" rows="3" aria-required="true" placeholder="例：見出しを上に移動。写真の色はそのまま。"></textarea></label>
+   <p id="revision-material-note" class="field-hint"></p>
+   <div id="revision-materials">
+    <label>元写真（必須）<input id="revision-source-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <label>追加で使った元写真（任意・3枚まで）<input id="revision-extra-photos" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>
+   </div>
+   <label class="consent-line"><input id="revision-consent" type="checkbox"><span>元写真・前の完成画像・修正コメントなどを外部の画像生成サービスに送信し、生成枠を1回分使うことに同意します。</span></label>
+   <button id="revision-generate" type="submit">修正版を1枚生成（有料）</button>
+  </fieldset>
+  <p id="revision-status" role="status" aria-live="polite"></p>
+ </form>
+</dialog>
 <details id="draft-controls" class="below-editor">
   <summary>このブラウザーの下書き</summary>
   <p class="field-hint">作業中の写真、入力内容、完成画像の下書きコピーを消去できます。</p>

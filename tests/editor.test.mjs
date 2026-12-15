@@ -16,7 +16,7 @@ test('headline retains grapheme clusters and fits available space',()=>{
 });
 test('photo editor and module assets are available without changing generation API',async()=>{
  const server=makeServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- try{for(const path of ['/editor','/editor.js','/editor-layout.js']){const response=await fetch(`http://127.0.0.1:${server.address().port}${path}`);assert.equal(response.status,200);assert.equal(response.headers.get('x-content-type-options'),'nosniff');}}finally{await new Promise(resolve=>server.close(resolve));}
+ try{for(const path of ['/editor','/editor.js','/editor-layout.js','/editor-revision.js']){const response=await fetch(`http://127.0.0.1:${server.address().port}${path}`);assert.equal(response.status,200);assert.equal(response.headers.get('x-content-type-options'),'nosniff');}}finally{await new Promise(resolve=>server.close(resolve));}
 });
 test('auto layout chooses dark uncluttered space and strengthens shade over bright space',()=>{
  const width=320,height=180,data=new Uint8ClampedArray(width*height*4);

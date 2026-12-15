@@ -4,10 +4,10 @@ import {isCompletePngDataUrl} from '../shared/complete-images.mjs';
 
 // Uses the existing image records; never creates reviews or rewrites them while
 // browsing. The development comparison/export UI lives on its own page.
-export function createCreationHistory({root,document=globalThis.document,storage=galleryStorage,confirmRemove=message=>globalThis.confirm?.(message)??false}){
+export function createCreationHistory({root,document=globalThis.document,storage=galleryStorage,onRevise,confirmRemove=message=>globalThis.confirm?.(message)??false}){
  const el=(tag,text='')=>{const node=document.createElement(tag);node.textContent=text;return node;};
  const heading=el('h2','過去の制作履歴'),note=el('p','このブラウザで作った画像を、いつでも確認・保存できます。'),refresh=el('button','履歴を更新'),status=el('p'),list=el('div');
- if(storage.remote)note.textContent='ログイン中のアカウントで制作した画像です。画像を開いたり、PNGを保存できます。';
+ if(storage.remote)note.textContent=onRevise?'ログイン中のアカウントで制作した画像を、作り直したりPNGで保存したりできます。':'ログイン中のアカウントで制作した画像です。画像を開いたり、PNGを保存できます。';
  heading.id='creation-history-title';refresh.type='button';status.setAttribute('role','status');list.className='creation-history-grid';
  const searchLabel=el('label','制作履歴を検索'),search=el('input');
  searchLabel.className='creation-history-search';searchLabel.hidden=true;
@@ -34,7 +34,14 @@ export function createCreationHistory({root,document=globalThis.document,storage
     const image=el('img');image.src=imageUrl;image.alt=title.textContent+'の完成画像';image.loading='lazy';
     const large=el('details'),summary=el('summary','大きく見る'),full=el('img');full.src=imageUrl;full.alt=image.alt;full.loading='lazy';large.append(summary,full);
     link.href=imageUrl;link.download='thumbnail-'+item.id.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,100)+'.png';
-    card.append(image,title,date,link,large);
+    card.append(image,title,date);
+    if(onRevise){
+     const revise=el('button','作り直す');revise.type='button';revise.className='result-revision';
+     revise.setAttribute('aria-label',title.textContent+'を作り直す');
+     revise.addEventListener('click',()=>onRevise({image:item,group,imageUrl}));
+     card.append(revise);
+    }
+    card.append(link,large);
     if(storage.remote&&storage.remove){const remove=el('button','この画像を削除');remove.type='button';remove.addEventListener('click',async()=>{if(!confirmRemove('この制作画像を削除しますか？ 元に戻せません。生成枠は戻りません。'))return;remove.disabled=true;try{await storage.remove(item.id);await reload();}catch(error){status.textContent=error.message;remove.disabled=false;}});card.append(remove);}
    }else card.append(title,date,el('p','画像を読み込めませんでした。'));
    list.append(card);

@@ -85,7 +85,7 @@ test('multipart JSON export provides every file link without triggering automati
 });
 
 test('editor download links allow explicit-only multipart saving and can be reused after their object URL expires',()=>{
- const block=editor.slice(editor.indexOf('function downloadLocal('),editor.indexOf('function renderRevision('));let clicks=0,created=0;const revoked=[],timers=[],scope={Blob,document:{createElement:()=>({events:{},addEventListener(name,fn){this.events[name]=fn;},click(){clicks++;this.events.click();}})},URL:{createObjectURL:()=>`blob:synthetic-${++created}`,revokeObjectURL:url=>revoked.push(url)},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){}};
+ const block=editor.slice(editor.indexOf('function downloadLocal('),editor.indexOf('async function applyImportedDraft('));let clicks=0,created=0;const revoked=[],timers=[],scope={Blob,document:{createElement:()=>({events:{},addEventListener(name,fn){this.events[name]=fn;},click(){clicks++;this.events.click();}})},URL:{createObjectURL:()=>`blob:synthetic-${++created}`,revokeObjectURL:url=>revoked.push(url)},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){}};
  vm.runInNewContext(block,scope);const link=scope.downloadLocal('part-01.json','{}','application/json',{autoStart:false});assert.equal(clicks,0);assert.equal(created,1);assert.equal(link.download,'part-01.json');timers.at(-1)();assert.equal(revoked.length,1);link.events.click();assert.equal(created,2);assert.equal(link.href,'blob:synthetic-2');scope.downloadLocal('single.json','{}','application/json');assert.equal(clicks,1);
 });
 test('share button handles empty state, double clicks, successful download and failures without changing saved records',async()=>{
@@ -200,5 +200,8 @@ test('paid handler records acquisition and saving outcomes, and refuses a reques
 });
 
 test('revision handler freezes the original photo and sent instruction and does not generate merely when the reference is selected',async()=>{
- const app=paidFixture();app.scope.activeRevision={parentImageId:'prior-image',imageDataUrl:result.imageDataUrl,sourceImageDataUrl:payload.imageDataUrl};app.nodes['#revision-instruction'].value='文字を穏やかに';app.nodes['#project-name'].value='Synthetic project';assert.equal(app.calls(),0);await app.run();assert.equal(app.calls(),1);assert.equal(app.sent().imageDataUrl,payload.imageDataUrl);assert.equal(app.sent().revision.instruction,'文字を穏やかに');assert.equal(app.remembered().p.revision.parentImageId,'prior-image');assert.equal(app.attempts()[0].parentImageId,'prior-image');
+ const app=paidFixture(),revision={parentImageId:'prior-image',imageDataUrl:result.imageDataUrl,instruction:'文字を穏やかに'};
+ assert.equal(app.calls(),0);
+ await app.scope.dispatchSingle({...payload,revision},'Synthetic project',{});
+ assert.equal(app.calls(),1);assert.equal(app.sent().imageDataUrl,payload.imageDataUrl);assert.equal(app.sent().revision.instruction,revision.instruction);assert.equal(app.remembered().p.revision.parentImageId,revision.parentImageId);assert.equal(app.attempts()[0].parentImageId,revision.parentImageId);
 });

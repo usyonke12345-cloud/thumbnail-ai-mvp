@@ -50,6 +50,10 @@ test('account history uses private same-origin image routes, never uploads old b
  const id='11111111-1111-4111-8111-111111111111',view=dom();let confirmed=false,removed=0,addCalls=0,checks=0;
  const image={id,groupId:'group',capturedAt:'2026-11-23T00:00:00Z',imageUrl:'/api/v1/account/productions/'+id+'/image',result:{}},state={groups:[{id:'group',input:{title:'アカウントの作品'}}],images:[image],reviews:[],pendingJobs:[{status:'running'}]};
  const storage={remote:true,loadForExport:async()=>structuredClone(state),checkCapacity:async count=>checks+=count,add:async()=>{addCalls++;return {...structuredClone(state),added:true};},remove:async imageId=>{assert.equal(imageId,id);removed++;state.images=[];}};
- const app=createCreationHistory({...view,storage,confirmRemove:()=>confirmed});await app.ready;assert.equal(view.find(x=>x.tag==='img').src,image.imageUrl);assert.ok(view.find(x=>x.tag==='p'&&x.textContent.includes('結果の確認中')));await app.rememberLegacy(result);assert.equal(addCalls,0);await app.preflight({},'',3);assert.equal(checks,3);await app.remember({},result);assert.equal(addCalls,1);
+ let selected;
+ const app=createCreationHistory({...view,storage,onRevise:value=>selected=value,confirmRemove:()=>confirmed});await app.ready;assert.equal(view.find(x=>x.tag==='img').src,image.imageUrl);assert.ok(view.find(x=>x.tag==='p'&&x.textContent.includes('結果の確認中')));await app.rememberLegacy(result);assert.equal(addCalls,0);await app.preflight({},'',3);assert.equal(checks,3);await app.remember({},result);assert.equal(addCalls,1);
+ view.find(x=>x.tag==='button'&&x.textContent==='作り直す').events.click();
+ assert.deepEqual(selected,{image,group:state.groups[0],imageUrl:image.imageUrl});
+ assert.equal(addCalls,1);
  const remove=view.find(x=>x.tag==='button'&&x.textContent==='この画像を削除');await remove.events.click();assert.equal(removed,0);confirmed=true;await remove.events.click();assert.equal(removed,1);assert.equal(view.findAll(x=>x.tag==='article').length,0);
 });

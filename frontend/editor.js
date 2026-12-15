@@ -4,6 +4,7 @@ import {createMultiPhotoInput} from './multi-photo.js';
 import {cropPlacement,fitHeadline,suggestPhotoLayouts} from './editor-layout.js';
 import {loadDraft,saveDraft,deleteDraft,validateDraft} from './editor-session-storage.js';
 import {createCreationHistory} from './creation-history.js';
+import {createRevisionDialog,readRevisionParent} from './editor-revision.js';
 import {createCompleteGallery} from './complete-gallery.js';
 import {createEditorDesignGuide} from './editor-design-guide.js';
 import {createImageSaveControls} from './image-save.js';
@@ -20,43 +21,47 @@ const isPublicEditor=document.body?.dataset?.editorView==='public';
 const accountState=isPublicEditor?await accountClient.session():{enabled:false};
 const editorRequest=isPublicEditor?accountClient.request:fetch;
 if(isPublicEditor)mountAccountMenu(document.querySelector('#editor-account'));
-const completeGallery=isPublicEditor?createCreationHistory({root:document.querySelector('#creation-history'),...(accountState.enabled?{storage:createAccountHistoryStorage()}: {})}):createCompleteGallery({root:document.querySelector('#complete-comparison'),onRevise:prepareRevision,onRecordsChanged:()=>feedbackMemory?.refresh()});
-const storedFiles=[null,null];let completedResult=null,activeRevision=null,restoring=true,saveTimer,saveQueue=Promise.resolve();
+const completeGallery=isPublicEditor?createCreationHistory({root:document.querySelector('#creation-history'),onRevise:openHistoryRevision,...(accountState.enabled?{storage:createAccountHistoryStorage()}: {})}):createCompleteGallery({root:document.querySelector('#complete-comparison'),onRecordsChanged:()=>feedbackMemory?.refresh()});
+const storedFiles=[null,null];let completedResult=null,restoring=true,saveTimer,saveQueue=Promise.resolve();
 let completedSource=null,operatorPreviewEnabled=false;
+const revisionDialog=createRevisionDialog({
+ root:document.querySelector('#revision-dialog'),
+ isBusy:()=>document.querySelector('#editor-workspace').disabled||document.querySelector('#clear-draft').disabled,
+ allowAdditional:()=>!operatorPreviewEnabled,
+ readParent:image=>readRevisionParent(image,{request:editorRequest}),
+ onGenerate:runRevision,
+ onComplete:()=>document.querySelector('#ai-result-status')?.focus()
+});
 function captureCurrentDraft(){
  const additionalPhotos=typeof multiPhotos!=='undefined'?multiPhotos.capture():[];
- const instruction=activeRevision?revisionComment(document.querySelector('#revision-instruction').value):'';
- return {version:1,...(additionalPhotos.length?{additionalPhotos}:{}),referenceMode:document.querySelector('#ai-reference-mode')?.value??'required',validationA:validationA?.record(),feedbackSettings:feedbackMemory?.settings(),layout:layout.value,settings,files:storedFiles,headline:headline.value,headlineMode:document.querySelector('#ai-headline-mode').value,design:document.querySelector('#ai-design').value,visualIntent:document.querySelector('#ai-visual-intent').value,title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,composition:document.querySelector('#ai-composition').value,accent:accent.value,position:document.querySelector('#text-position').value,protect:document.querySelector('#protect-subject').value,shade:document.querySelector('#shade').value,result:completedResult,projectName:document.querySelector('#project-name').value,revision:instruction?{...activeRevision,instruction}:null};
+ return {version:1,...(additionalPhotos.length?{additionalPhotos}:{}),referenceMode:document.querySelector('#ai-reference-mode')?.value??'required',validationA:validationA?.record(),feedbackSettings:feedbackMemory?.settings(),layout:layout.value,settings,files:storedFiles,headline:headline.value,headlineMode:document.querySelector('#ai-headline-mode').value,design:document.querySelector('#ai-design').value,visualIntent:document.querySelector('#ai-visual-intent').value,title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,composition:document.querySelector('#ai-composition').value,accent:accent.value,position:document.querySelector('#text-position').value,protect:document.querySelector('#protect-subject').value,shade:document.querySelector('#shade').value,result:completedResult,projectName:document.querySelector('#project-name').value};
 }
 function scheduleDraft(){if(restoring)return;clearTimeout(saveTimer);document.querySelector('#draft-status').textContent='下書きを保存しています…';saveTimer=setTimeout(()=>{saveQueue=saveQueue.catch(()=>{}).then(()=>saveDraft({...captureCurrentDraft(),resultSource:completedSource})).then(()=>{document.querySelector('#draft-status').textContent='下書きをこのブラウザに保存しました。リロード後に復元できます。';}).catch(error=>{document.querySelector('#draft-status').textContent=error.code==='DRAFT_CLEARED'?error.message:'下書きを保存できません。容量やブラウザ設定を確認し、完成PNGをファイルへ保存してください。';});},300);}
 function showCompleted(data,state='received'){
  const identical=state==='received'&&completedResult?.imageDataUrl===data.imageDataUrl;
  if(typeof completedSource!=='undefined')completedSource=null;
  completedResult=data;const image=document.createElement('img'),link=document.createElement('a'),note=document.createElement('p'),notice=document.createElement('p');
- notice.id='ai-result-status';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+ notice.id='ai-result-status';notice.tabIndex=-1;notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
  image.src=data.imageDataUrl;image.alt='AIによる完成サムネ';link.href=data.imageDataUrl;link.download='ai-complete-thumbnail.png';link.textContent='完成PNGを保存（1536×864）';note.textContent=data.limitations.join(' ')+(data.feedbackApplied?'\n'+feedbackText(data.feedbackApplied):'');const options=document.createElement('div');createImageSaveControls({root:options,imageDataUrl:data.imageDataUrl,download:downloadLocal});document.querySelector('#ai-result').replaceChildren(notice,image,note,link,options);
  updateCompletedResultStatus(identical?'identical':state);
 }
 function addRevisionAction(root,result,source){
- const panel=document.createElement('details'),summary=document.createElement('summary');
- const label=document.createElement('label'),input=document.createElement('textarea');
- const button=document.createElement('button'),message=document.createElement('p');
- panel.className='result-revision';summary.textContent='この画像を作り直す';
- label.textContent='修正コメント';input.rows=3;input.maxLength=300;
- input.placeholder='例：見出しを上へ。文字色は白にして、写真の色はそのまま。';
- button.type='button';button.textContent='修正内容を確認する';message.setAttribute('role','status');
- label.append(input);panel.append(summary,label,button,message);root.append(panel);
- button.addEventListener('click',async()=>{
-  if(document.querySelector('#editor-workspace').disabled||document.querySelector('#clear-draft').disabled)return;
-  const instruction=revisionComment(input.value);
-  if(!instruction){message.textContent='修正したい点を入力してください。';input.focus();return;}
-  button.disabled=true;
-  try{
-   await prepareRevision({group:source,image:{id:source.parentImageId,result,design:source.design,composition:source.composition},instruction});
-   panel.open=false;message.textContent='';
-  }catch(error){message.textContent=error.message;}
-  finally{button.disabled=false;}
- });
+ const button=document.createElement('button');
+ button.type='button';button.className='result-revision';button.textContent='この画像を作り直す';
+ button.addEventListener('click',()=>revisionDialog.open({image:{id:source.parentImageId,result},source}));
+ const preview=root.querySelector(':scope > img');
+ root.insertBefore(button,preview?.nextElementSibling??null);
+}
+function openHistoryRevision({image,group,imageUrl}){
+ const source=completedSource?.parentImageId===image.id?completedSource:{
+  sourceImageDataUrl:group?.sourceImageDataUrl,
+  additionalImageDataUrls:group?.additionalImageDataUrls,
+  input:group?.input,
+  design:image.design,
+  composition:image.composition,
+  projectName:group?.projectName
+ };
+  revisionDialog.open({image:{...image,title:image.title??'以前の制作',imageUrl},source});
 }
 function showRevisionAction(result,source){
  if(!source)return;
@@ -74,7 +79,7 @@ function recordResultForRevision({input,result,jobId,imageSha256,id,projectName,
 const canvas=document.querySelector('#preview'),ctx=canvas.getContext('2d'),status=document.querySelector('#editor-status');
 const photos=[null,null],versions=[0,0],settings=[{zoom:1,x:.5,y:.5},{zoom:1,x:.5,y:.5}],cards=[];
 const layout=document.querySelector('#layout'),headline=document.querySelector('#headline'),accent=document.querySelector('#accent');
-const multiPhotos=createMultiPhotoInput({root:document.querySelector('#multi-photo-input'),...(isPublicEditor?{labelText:'追加写真または素材（任意・3枚まで）'}:{}),isBusy:()=>document.querySelector('#clear-draft').disabled,onChange:()=>{clearRevision();scheduleDraft();}});
+const multiPhotos=createMultiPhotoInput({root:document.querySelector('#multi-photo-input'),...(isPublicEditor?{labelText:'追加写真または素材（任意・3枚まで）'}:{}),isBusy:()=>document.querySelector('#clear-draft').disabled,onChange:()=>{document.querySelector('#ai-consent').checked=false;scheduleDraft();}});
 function updateHeadlineControls(){
  const manual=document.querySelector('#ai-headline-mode').value==='manual';
  document.querySelector('#manual-headline-control').hidden=!manual;headline.disabled=!manual;
@@ -82,7 +87,7 @@ function updateHeadlineControls(){
  document.querySelector('#headline-mode-description').textContent=manual?'入力した見出しを使います。AI生成では80文字以内で指定してください。':'見出しの入力は不要です。AIが動画タイトルから短い文言を考えます。';
 }
 const designGuide=createEditorDesignGuide({root:document.querySelector('#ai-design-guide'),moodRoot:document.querySelector('#ai-mood-examples'),designControl:document.querySelector('#ai-design'),compositionControl:document.querySelector('#ai-composition'),intentControl:document.querySelector('#ai-visual-intent'),onSelect:()=>scheduleDraft()});
-createEditorReferences({root:document.querySelector('#editor-references'),capture:()=>({title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,visualIntent:document.querySelector('#ai-visual-intent').value,design:document.querySelector('#ai-design').value,composition:document.querySelector('#ai-composition').value,revision:!!activeRevision,sourcePhotoCount:1+multiPhotos.capture().length}),modeControl:document.querySelector('#ai-reference-mode')});
+createEditorReferences({root:document.querySelector('#editor-references'),capture:()=>({title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,visualIntent:document.querySelector('#ai-visual-intent').value,design:document.querySelector('#ai-design').value,composition:document.querySelector('#ai-composition').value,sourcePhotoCount:1+multiPhotos.capture().length}),modeControl:document.querySelector('#ai-reference-mode')});
 feedbackMemory=createFeedbackMemory({root:document.querySelector('#generation-feedback'),readHistory:()=>completeGallery.readForFeedback(),context:()=>({title:document.querySelector('#ai-title').value,projectName:document.querySelector('#project-name').value}),onChange:scheduleDraft});
 if(isPublicEditor)feedbackMemory.restore({enabled:false,scope:'project',reviewerId:'r01',excluded:[]});
 validationA=createValidationA({root:document.querySelector('#validation-a'),capture:captureAIInput,download:downloadLocal,onChange:scheduleDraft,isBusy:()=>document.querySelector('#clear-draft').disabled,onFreeze:()=>{feedbackMemory.restore({...feedbackMemory.settings(),enabled:false});document.querySelector('#generation-feedback').disabled=true;document.querySelector('#ai-consent').checked=false;},onRelease:()=>{document.querySelector('#ai-reference-mode').value='required';document.querySelector('#generation-feedback').disabled=false;document.querySelector('#ai-consent').checked=false;}});
@@ -91,7 +96,6 @@ async function checkAIStatus(){
  try{const response=await editorRequest('/api/v1/health');if(!response.ok)throw new Error();const data=await response.json(),s=data.completeGeneration;
   const control=document.querySelector('#ai-complete'),countControl=document.querySelector('#ai-generation-count');
   const previewNotice=document.querySelector('#operator-image-preview');
-  const revising=typeof activeRevision!=='undefined'&&!!activeRevision;
   if(typeof operatorPreviewEnabled!=='undefined')operatorPreviewEnabled=!!s?.operatorPreview;
   if(s?.operatorPreview&&previewNotice){
    previewNotice.hidden=false;
@@ -99,13 +103,13 @@ async function checkAIStatus(){
    countControl.disabled=true;
    const remaining=Math.max(0,s.maxCalls-s.calls);
    control.disabled=s.busy||remaining===0;
-   control.textContent=remaining>0?`${revising?'修正版':'試験画像'}を1枚生成（API料金あり・残り${remaining}回）`:'使える試験生成枠は0回です';
-   aiStatus.textContent=s.busy?'試験画像を生成中です。':remaining===0?'使える試験生成枠がありません。制作履歴またはエラー表示をご確認ください。':revising?'送信と料金に同意すると、修正版を1枚作れます。':'写真1枚と仕上がりのイメージを指定し、送信に同意して生成してください。';
+   control.textContent=remaining>0?`試験画像を1枚生成（API料金あり・残り${remaining}回）`:'使える試験生成枠は0回です';
+   aiStatus.textContent=s.busy?'試験画像を生成中です。':remaining===0?'使える試験生成枠がありません。制作履歴またはエラー表示をご確認ください。':'写真1枚と仕上がりのイメージを指定し、送信に同意して生成してください。';
    return;
   }
-  if(countControl)countControl.disabled=revising;
-  const count=revising?1:Number(countControl?.value??1);control.disabled=!s||!s.keyConfigured||!s.enabled||s.busy||s.calls+count>s.maxCalls;
-  control.textContent=s&&s.calls>=s.maxCalls?'生成回数の上限です':`${revising?'修正版を1枚生成':count===3?'3案を生成':'1枚を生成'}（有料${count===3?'・3枚分':''}${s?`・残り${Math.max(0,s.maxCalls-s.calls)}回`:''}）`;
+  if(countControl)countControl.disabled=false;
+  const count=Number(countControl?.value??1);control.disabled=!s||!s.keyConfigured||!s.enabled||s.busy||s.calls+count>s.maxCalls;
+  control.textContent=s&&s.calls>=s.maxCalls?'生成回数の上限です':`${count===3?'3案を生成':'1枚を生成'}（有料${count===3?'・3枚分':''}${s?`・残り${Math.max(0,s.maxCalls-s.calls)}回`:''}）`;
   aiStatus.textContent=!s?'サーバーを更新・再起動する必要があります。':!s.keyConfigured?'APIキーがサーバーで読み込まれていません。':!s.enabled?'サーバーの有料生成が無効です。':s.calls>=s.maxCalls?`生成回数の上限です（${s.calls}/${s.maxCalls}回）。費用と上限設定を確認してください。`:s.busy?'現在、別の画像を生成しています。':s.calls+count>s.maxCalls?'3案には生成枠が3枚分必要です。1案を選ぶか、生成枠を確認してください。':'API接続の設定は準備済みです。写真を選び、送信と課金の確認にチェックして生成してください。';
  if(s?.accountCredits){control.textContent=s.maxCalls===0?'生成枠は0枚です':control.textContent.replace(/回(?=）$)/,'枚');if(s.maxCalls===0)aiStatus.textContent='使える生成枠は0枚です。アカウントで残り枚数を確認してください。購入機能は準備中です。';}
  }catch{aiStatus.textContent='サーバーに接続できません。起動状態を確認してください。';}
@@ -181,7 +185,7 @@ photos.forEach((_,index)=>{
  async function loadPhoto(file){
   if(!file||input.matches(':disabled')||document.querySelector('#clear-draft').disabled)return;
   suggestionRun++;const version=++versions[index];let url;
-  try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20*1024*1024)throw new Error('PNG・JPEG・WebPの20MB以内の写真を選んでください。');url=URL.createObjectURL(file);const image=new Image();image.src=url;await image.decode();if(version!==versions[index])return;if(image.naturalWidth*image.naturalHeight>40000000)throw new Error('4000万画素以内の写真を選んでください。');storedFiles[index]=file;photos[index]=image;clearRevision();draw();if(index===0&&layout.value==='single')await autoLayouts();}
+  try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20*1024*1024)throw new Error('PNG・JPEG・WebPの20MB以内の写真を選んでください。');url=URL.createObjectURL(file);const image=new Image();image.src=url;await image.decode();if(version!==versions[index])return;if(image.naturalWidth*image.naturalHeight>40000000)throw new Error('4000万画素以内の写真を選んでください。');storedFiles[index]=file;photos[index]=image;document.querySelector('#ai-consent').checked=false;draw();if(index===0&&layout.value==='single')await autoLayouts();}
   catch(error){if(version===versions[index])status.textContent=`写真を読み込めません：${error.message} 前の写真は保持しています。`;}
   finally{if(url)URL.revokeObjectURL(url);}
  }
@@ -207,7 +211,7 @@ photos.forEach((_,index)=>{
   });
  }
  for(const [key,name,min,max]of [['zoom','拡大',100,200],['x','横の切り取り位置',0,100],['y','縦の切り取り位置',0,100]]){
-  const wrap=document.createElement('label'),range=document.createElement('input');wrap.textContent=name;range.type='range';range.min=min;range.max=max;range.value=settings[index][key]*100;range.addEventListener('input',()=>{suggestionRun++;settings[index][key]=Number(range.value)/100;if(index===0&&activeRevision)delete activeRevision.sourceImageDataUrl;draw();});wrap.append(range);adjustments.append(wrap);
+  const wrap=document.createElement('label'),range=document.createElement('input');wrap.textContent=name;range.type='range';range.min=min;range.max=max;range.value=settings[index][key]*100;range.addEventListener('input',()=>{suggestionRun++;settings[index][key]=Number(range.value)/100;draw();});wrap.append(range);adjustments.append(wrap);
  }
  document.querySelector('#photos').append(card);
 });
@@ -239,7 +243,7 @@ document.querySelector('#prepare-generation-plan').addEventListener('click', asy
  planControl('fields').hidden = true;
  planSource = null;
  try {
-  if (validationA.record() || activeRevision) throw new Error('通常生成で案を準備できます。入力固定または修正元の指定を解除してください。');
+  if (validationA.record()) throw new Error('通常生成で案を準備できます。入力固定を解除してください。');
   const input = await captureAIInput();
   if (!input.title.trim()) throw new Error('動画タイトルを入力してください。');
   const suggested = (input.headline ?? input.title).trim();
@@ -375,20 +379,13 @@ async function captureAIInput(){
  const source=document.createElement('canvas');source.width=1280;source.height=720;const c=source.getContext('2d'),p=cropPlacement(photos[0].naturalWidth,photos[0].naturalHeight,{x:0,y:0,width:1280,height:720},settings[0].zoom,settings[0].x,settings[0].y);c.drawImage(photos[0],p.x,p.y,p.width,p.height);
  const headlineMode=document.querySelector('#ai-headline-mode').value;
  const extra=typeof multiPhotos!=='undefined'?multiPhotos.capture().map(x=>x.imageDataUrl):[];
- const original=!activeRevision&&typeof storedFiles!=='undefined'&&storedFiles[0]?.type==='image/png'&&photos[0].naturalWidth===1280&&photos[0].naturalHeight===720&&settings[0].zoom===1?storedFiles[0]:null;
- // Capture text, crop and revision before awaiting the source file. Mid-read edits
+ const original=typeof storedFiles!=='undefined'&&storedFiles[0]?.type==='image/png'&&photos[0].naturalWidth===1280&&photos[0].naturalHeight===720&&settings[0].zoom===1?storedFiles[0]:null;
+ // Capture text and crop before awaiting the source file. Mid-read edits
  // must not change the request associated with this click.
- const payload={...(extra.length?{additionalImageDataUrls:[...extra]}:{}),title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,headline:headlineMode==='auto'?null:headline.value,headlineMode,design:document.querySelector('#ai-design').value,visualIntent:document.querySelector('#ai-visual-intent').value,composition:document.querySelector('#ai-composition').value,...(document.querySelector('#ai-reference-mode')?{referenceMode:document.querySelector('#ai-reference-mode').value}:{}),imageDataUrl:activeRevision?.sourceImageDataUrl??source.toDataURL('image/png'),consent:true};
- if(activeRevision){
-  const instruction=revisionComment(document.querySelector('#revision-instruction').value);
-  if(!instruction)throw new Error('修正コメントを入力してください。');
-  payload.revision={instruction,parentImageId:activeRevision.parentImageId,imageDataUrl:activeRevision.imageDataUrl};
-  if(typeof isPublicEditor!=='undefined'&&isPublicEditor)payload.referenceMode='off';
- }
+ const payload={...(extra.length?{additionalImageDataUrls:[...extra]}:{}),title:document.querySelector('#ai-title').value,brief:document.querySelector('#ai-brief').value,headline:headlineMode==='auto'?null:headline.value,headlineMode,design:document.querySelector('#ai-design').value,visualIntent:document.querySelector('#ai-visual-intent').value,composition:document.querySelector('#ai-composition').value,...(document.querySelector('#ai-reference-mode')?{referenceMode:document.querySelector('#ai-reference-mode').value}:{}),imageDataUrl:source.toDataURL('image/png'),consent:true};
  if(original&&original.size<=2359296){const bytes=new Uint8Array(await original.arrayBuffer());if(bytes.length>=24&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v)&&String.fromCharCode(...bytes.slice(12,16))==='IHDR'){const view=new DataView(bytes.buffer);if(view.getUint32(16)===1280&&view.getUint32(20)===720){const raw=toDataUrl(bytes);if(raw.length<=3*1024*1024)payload.imageDataUrl=raw;}}}
  return payload;
 }
-function revisionComment(value){return value.trim().replace(/[\r\n\t]+/g,' ');}
 function updateCompletedResultStatus(state, reason=''){
  const notice=document.querySelector('#ai-result-status');if(!completedResult||!notice)return;
  const message={restored:'保存されていた完成画像を表示しています。今回新しく生成した画像ではありません。',previous:'前回の完成画像を表示しています。今回の生成結果ではありません。',working:'生成中です。表示中の画像は前回の完成画像です。',failed:'今回の生成は成功を確認できていません。表示中の画像は前回の完成画像です。',received:'今回APIから受け取った完成画像です。',identical:'今回APIから受け取った画像は、前回の完成画像と同じファイル内容です。',save_error:`今回APIから受け取った完成画像です。${typeof isPublicEditor!=='undefined'&&isPublicEditor?'制作履歴':'比較一覧'}への保存に失敗したため、PNGをファイルへ保存してください。`}[state];
@@ -405,7 +402,7 @@ document.querySelector('#ai-complete').addEventListener('click',async event=>{
  const selectedProject=document.querySelector('#project-name')?.value??'';
  const previousThree=document.querySelector('#three-results-status');
  if(previousThree)previousThree.textContent='前回まとめて生成した3案です。';
- if(document.querySelector('#ai-generation-count')?.value==='3'&&(typeof activeRevision==='undefined'||!activeRevision))return startThreeVariants(control);
+ if(document.querySelector('#ai-generation-count')?.value==='3')return startThreeVariants(control);
  control.disabled=true;document.querySelector('#clear-draft').disabled=true;if(typeof multiPhotos!=='undefined')multiPhotos.setLocked(true);
  let payload;try{payload=await captureAIInput();if(typeof applyGenerationPlan==='function')payload=applyGenerationPlan(payload);}catch(error){aiStatus.textContent=error.message;control.disabled=false;document.querySelector('#clear-draft').disabled=false;if(typeof multiPhotos!=='undefined')multiPhotos.setLocked(false);return;}
  updateCompletedResultStatus('previous');let validationHeaders;
@@ -416,10 +413,15 @@ document.querySelector('#ai-complete').addEventListener('click',async event=>{
  // Preserve the previous real PNG before another paid request. Its old input is unknown.
  try{if(!validationA.record()&&typeof feedbackMemory!=='undefined'&&feedbackMemory){const feedback=await feedbackMemory.prepare({title:payload.title,projectName:selectedProject});if(feedback)payload.feedback=feedback;}if(completedResult)await completeGallery.rememberLegacy(completedResult);if(typeof completeGallery.preflight==='function')await completeGallery.preflight(payload,selectedProject);}
  catch(error){aiStatus.textContent=`生成前の比較保存を確認できません：${error.message} PNGを保存してから再度お試しください。`;control.disabled=false;document.querySelector('#clear-draft').disabled=false;if(typeof multiPhotos!=='undefined')multiPhotos.setLocked(false);return;}
- aiStatus.textContent='写真から完成画像を生成しています。自動再試行はしません。';
- let attemptId;try{if(typeof attemptHistory!=='undefined')attemptId=await attemptHistory.start({title:payload.title,projectName:selectedProject||payload.title,parentImageId:payload.revision?.parentImageId});}catch(error){aiStatus.textContent='生成試行の履歴を保存できません：'+error.message;control.disabled=false;document.querySelector('#clear-draft').disabled=false;if(typeof multiPhotos!=='undefined')multiPhotos.setLocked(false);return;}
+ try{await dispatchSingle(payload,selectedProject,aiStatus,validationHeaders);}
+ finally{document.querySelector('#ai-consent').checked=false;document.querySelector('#clear-draft').disabled=false;if(typeof multiPhotos!=='undefined')multiPhotos.setLocked(false);control.disabled=false;const message=aiStatus.textContent;await checkAIStatus();aiStatus.textContent=message;}
+});
+
+async function dispatchSingle(payload,selectedProject,notice,validationHeaders={}){
+ notice.textContent=payload.revision?'修正版を生成しています。':'写真から完成画像を生成しています。自動再試行はしません。';
+ let attemptId;try{if(typeof attemptHistory!=='undefined')attemptId=await attemptHistory.start({title:payload.title,projectName:selectedProject||payload.title,parentImageId:payload.revision?.parentImageId});}catch(error){notice.textContent='生成試行の履歴を保存できません：'+error.message;return false;}
  const started=performance.now();let imageElapsedMs=null,generationVersion=null,imageSha256=null,receivedValidationA;
- const logAttempt=async(status,error=null)=>{if(!attemptId)return;try{await attemptHistory.finish(attemptId,{status,error,elapsedMs:Math.round(performance.now()-started),imageElapsedMs,generationVersion,imageSha256,...(receivedValidationA!==undefined?{validationA:receivedValidationA}:{})});}catch{aiStatus.textContent+=' 生成試行の履歴を更新できませんでした。';}};
+ const logAttempt=async(status,error=null)=>{if(!attemptId)return;try{await attemptHistory.finish(attemptId,{status,error,elapsedMs:Math.round(performance.now()-started),imageElapsedMs,generationVersion,imageSha256,...(receivedValidationA!==undefined?{validationA:receivedValidationA}:{})});}catch{notice.textContent+=' 生成試行の履歴を更新できませんでした。';}};
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),190000);
  updateCompletedResultStatus('working');
  try{const response=await (typeof editorRequest==='function'?editorRequest:fetch)('/api/v1/complete-thumbnail',{method:'POST',headers:{'Content-Type':'application/json',...validationHeaders},body:JSON.stringify(payload),signal:controller.signal});const data=await response.json();if(!response.ok){const failure=new Error(data.error?.message??'生成に失敗しました。');failure.apiError=true;throw failure;}
@@ -428,33 +430,63 @@ document.querySelector('#ai-complete').addEventListener('click',async event=>{
   try{
    await completeGallery.remember(payload,data,{elapsedMs:imageElapsedMs,...(validationHeaders['X-Validation-A-Case']?{expectedValidationACase:validationHeaders['X-Validation-A-Case']} :{}),...(attemptId?{id:attemptId}:{}),projectName:selectedProject});
    if(typeof isPublicEditor!=='undefined'&&isPublicEditor){
-    if(payload.revision&&activeRevision?.parentImageId===payload.revision.parentImageId){activeRevision=null;renderRevision();}
     recordResultForRevision({input:payload,result:data,jobId:data.accountGeneration?.jobId,imageSha256,id:attemptId,projectName:selectedProject});
-    aiStatus.textContent='完成画像を制作履歴に保存しました。PNGを保存してご利用ください。';
-   }else aiStatus.textContent='完成画像を比較一覧に保存しました。小さい表示で文字・主役・構図を見比べてください。';
+    notice.textContent=payload.revision?'修正版を制作履歴に保存しました。':'完成画像を制作履歴に保存しました。PNGを保存してご利用ください。';
+   }else notice.textContent='完成画像を比較一覧に保存しました。小さい表示で文字・主役・構図を見比べてください。';
    await logAttempt('success');
   }
-  catch(error){updateCompletedResultStatus('save_error');aiStatus.textContent=`完成画像は生成できましたが、比較保存に失敗しました：${error.message} 表示中の完成PNGをファイルに保存してください。`;await logAttempt('save_error',error.message);}
+  catch(error){updateCompletedResultStatus('save_error');notice.textContent=`完成画像は生成できましたが、${payload.revision?'制作履歴への保存':'比較保存'}に失敗しました：${error.message} 表示中の完成PNGをファイルに保存してください。`;await logAttempt('save_error',error.message);}
+  return true;
  }catch(error){
   const reason=error.name==='AbortError'?'待機期限を超えました。課金済みの可能性があります。利用履歴を確認してください。':error.message;
   updateCompletedResultStatus('failed',reason);
-  aiStatus.textContent=reason;
+  notice.textContent=reason;
   await logAttempt(error.name==='AbortError'?'timeout':error.apiError?'api_error':'network_error',error.message);
+  return false;
  }
- finally{clearTimeout(timer);document.querySelector('#ai-consent').checked=false;document.querySelector('#clear-draft').disabled=false;if(typeof multiPhotos!=='undefined')multiPhotos.setLocked(false);control.disabled=false;const message=aiStatus.textContent;await checkAIStatus();aiStatus.textContent=message;}
-});
+ finally{clearTimeout(timer);}
+}
+
+async function runRevision(payload,projectName,notice){
+ const control=document.querySelector('#ai-complete'),clear=document.querySelector('#clear-draft');
+ if(clear.disabled)throw new Error('別の画像を生成中です。完了してからお試しください。');
+ clear.disabled=control.disabled=true;
+ multiPhotos.setLocked(true);
+ try{
+  const response=await editorRequest('/api/v1/health');
+  if(!response.ok)throw new Error('生成枠を確認できませんでした。');
+  const availability=(await response.json()).completeGeneration;
+  if(!availability?.enabled||!availability.keyConfigured)throw new Error('このアカウントでは画像生成を利用できません。');
+  if(availability.busy)throw new Error('別の画像を生成中です。完了してからお試しください。');
+  if(availability.calls>=availability.maxCalls)throw new Error('使える生成枠がありません。');
+  if(completedResult)await completeGallery.rememberLegacy(completedResult);
+  await completeGallery.preflight(payload,projectName);
+  return await dispatchSingle(payload,projectName,notice);
+ }finally{
+  clear.disabled=false;
+  multiPhotos.setLocked(false);
+  await checkAIStatus();
+ }
+}
 
 // Draft lifecycle: restoring never sends images or resumes a paid request.
 for(const selector of ['#ai-composition','#ai-design','#ai-reference-mode'])document.querySelector(selector).addEventListener('change',scheduleDraft);
 document.querySelector('#ai-headline-mode').addEventListener('change',()=>{updateHeadlineControls();scheduleDraft();});
-for(const selector of ['#ai-title','#ai-brief','#ai-visual-intent','#project-name','#revision-instruction'])document.querySelector(selector).addEventListener('input',()=>{scheduleDraft();if(['#ai-title','#project-name'].includes(selector))feedbackMemory.refresh();});
+for(const selector of ['#ai-title','#ai-brief','#ai-visual-intent','#project-name'])document.querySelector(selector).addEventListener('input',()=>{scheduleDraft();if(['#ai-title','#project-name'].includes(selector))feedbackMemory.refresh();});
 async function restoreDraft(){
- try{const saved=await loadDraft();if(saved){const draft=validateDraft(saved);feedbackMemory.restore(draft.feedbackSettings);validationA.restore(draft.validationA);activeRevision=draft.revision;document.querySelector('#project-name').value=draft.projectName;renderRevision();layout.value=draft.layout;headline.value=draft.headline;accent.value=draft.accent;document.querySelector('#ai-reference-mode').value=draft.validationA?draft.referenceMode:'required';document.querySelector('#ai-composition').value=draft.composition;document.querySelector('#ai-design').value=draft.design;document.querySelector('#ai-visual-intent').value=draft.visualIntent;document.querySelector('#ai-headline-mode').value=draft.headlineMode;document.querySelector('#ai-title').value=draft.title;document.querySelector('#ai-brief').value=draft.brief;document.querySelector('#text-position').value=draft.position;document.querySelector('#protect-subject').value=draft.protect;document.querySelector('#shade').value=draft.shade;
+ let pendingRevision;
+ try{const saved=await loadDraft();if(saved){const draft=validateDraft(saved);feedbackMemory.restore(draft.feedbackSettings);validationA.restore(draft.validationA);document.querySelector('#project-name').value=draft.projectName;layout.value=draft.layout;headline.value=draft.headline;accent.value=draft.accent;document.querySelector('#ai-reference-mode').value=draft.validationA?draft.referenceMode:'required';document.querySelector('#ai-composition').value=draft.composition;document.querySelector('#ai-design').value=draft.design;document.querySelector('#ai-visual-intent').value=draft.visualIntent;document.querySelector('#ai-headline-mode').value=draft.headlineMode;document.querySelector('#ai-title').value=draft.title;document.querySelector('#ai-brief').value=draft.brief;document.querySelector('#text-position').value=draft.position;document.querySelector('#protect-subject').value=draft.protect;document.querySelector('#shade').value=draft.shade;
   for(let i=0;i<2;i++){Object.assign(settings[i],draft.settings[i]);const ranges=cards[i].querySelectorAll('input[type="range"]');['zoom','x','y'].forEach((key,n)=>ranges[n].value=settings[i][key]*100);if(draft.files[i]){const url=URL.createObjectURL(draft.files[i]);try{const image=new Image();image.src=url;await image.decode();photos[i]=image;storedFiles[i]=draft.files[i];}finally{URL.revokeObjectURL(url);}}}
   await multiPhotos.restore(draft.additionalPhotos);if(draft.result)showCompleted(draft.result,'restored');if(draft.result)showRevisionAction(draft.result,saved.resultSource);draw();document.querySelector('#draft-status').textContent='写真・入力内容・完成画像の下書きを復元しました。API送信の確認は毎回チェックしてください。';
+  if(draft.revision)pendingRevision={
+   image:{id:draft.revision.parentImageId,result:{imageDataUrl:draft.revision.imageDataUrl}},
+   source:{input:draft,sourceImageDataUrl:draft.revision.sourceImageDataUrl,additionalImageDataUrls:draft.additionalPhotos?.map(photo=>photo.imageDataUrl),design:draft.design,composition:draft.composition,projectName:draft.projectName},
+   instruction:draft.revision.instruction
+  };
  }else document.querySelector('#draft-status').textContent='変更した内容は、このブラウザに自動保存します。';}
  catch{document.querySelector('#draft-status').textContent='下書きを読み込めませんでした。ブラウザの保存設定を確認してください。通常編集は使えます。';}
- finally{restoring=false;feedbackMemory.refresh();updateHeadlineControls();designGuide.render();document.querySelector('#manual-editor-options').open=layout.value!=='single';document.querySelector('#ai-content-notes').open=!!document.querySelector('#ai-brief').value.trim();document.querySelector('#editor-workspace').disabled=false;document.querySelector('#ai-consent').checked=false;if(activeRevision)checkAIStatus();}
+ finally{restoring=false;feedbackMemory.refresh();updateHeadlineControls();designGuide.render();document.querySelector('#manual-editor-options').open=layout.value!=='single';document.querySelector('#ai-content-notes').open=!!document.querySelector('#ai-brief').value.trim();document.querySelector('#editor-workspace').disabled=false;document.querySelector('#ai-consent').checked=false;}
+ if(pendingRevision)revisionDialog.open(pendingRevision);
 }
 document.querySelector('#clear-draft').addEventListener('click',async({currentTarget:button})=>{
  const workspace=document.querySelector('#editor-workspace');
@@ -479,44 +511,17 @@ document.querySelector('#clear-draft').addEventListener('click',async({currentTa
 });
 
 function downloadLocal(name,body,type,{autoStart=true}={}){const blob=new Blob([body],{type}),a=document.createElement('a');let url,timer;const prepare=()=>{if(!url){url=URL.createObjectURL(blob);a.href=url;}clearTimeout(timer);timer=setTimeout(()=>{URL.revokeObjectURL(url);url=null;},60000);};a.download=name;a.textContent='ファイルを保存';a.addEventListener('click',prepare);prepare();if(autoStart)a.click();return a;}
-function renderRevision(){document.querySelector('#revision-tools').hidden=!activeRevision;document.querySelector('#revision-instruction').value=activeRevision?.instruction??'';const root=document.querySelector('#revision-preview');root.replaceChildren();const count=document.querySelector('#ai-generation-count');count.disabled=!!activeRevision||operatorPreviewEnabled;if(activeRevision){count.value='1';const image=document.createElement('img');image.src=activeRevision.imageDataUrl;image.alt='修正の参考にする前の完成画像';image.style.width='min(100%,360px)';root.append(image);}}
 async function applyImportedDraft(value){
  const draft=validateDraft(value),decoded=[];
  for(const file of draft.files){if(!file){decoded.push(null);continue;}const url=URL.createObjectURL(file);try{const image=new Image();image.src=url;await image.decode();if(image.naturalWidth*image.naturalHeight>40000000)throw new Error('写真が4000万画素を超えています。');decoded.push(image);}finally{URL.revokeObjectURL(url);}}
  for(const x of draft.additionalPhotos??[]){const image=new Image();image.src=x.imageDataUrl;await image.decode();if(image.naturalWidth!==1280||image.naturalHeight!==720)throw new Error('追加写真の寸法が不正です。');}
  for(const value of [draft.result?.imageDataUrl,draft.revision?.imageDataUrl].filter(Boolean)){const check=new Image();check.src=value;await check.decode();if(check.naturalWidth!==1536||check.naturalHeight!==864)throw new Error('完成PNGの寸法が不正です。');}
  clearTimeout(saveTimer);await saveQueue.catch(()=>{});await saveDraft({...draft,resultSource:value.resultSource});restoring=true;
- try{feedbackMemory.restore(draft.feedbackSettings);validationA.restore(draft.validationA);layout.value=draft.layout;headline.value=draft.headline;accent.value=draft.accent;activeRevision=draft.revision;document.querySelector('#project-name').value=draft.projectName;
+ try{feedbackMemory.restore(draft.feedbackSettings);validationA.restore(draft.validationA);layout.value=draft.layout;headline.value=draft.headline;accent.value=draft.accent;document.querySelector('#project-name').value=draft.projectName;
  for(const [id,key]of [['#ai-reference-mode','referenceMode'],['#ai-title','title'],['#ai-brief','brief'],['#ai-visual-intent','visualIntent'],['#ai-headline-mode','headlineMode'],['#ai-design','design'],['#ai-composition','composition'],['#text-position','position'],['#protect-subject','protect'],['#shade','shade']])document.querySelector(id).value=draft[key]??'';
  for(let i=0;i<2;i++){photos[i]=decoded[i];storedFiles[i]=draft.files[i];versions[i]++;Object.assign(settings[i],draft.settings[i]);cards[i].querySelector('input[type="file"]').value='';const ranges=cards[i].querySelectorAll('input[type="range"]');['zoom','x','y'].forEach((key,n)=>ranges[n].value=settings[i][key]*100);}
- if(!draft.validationA)document.querySelector('#ai-reference-mode').value='required';completedResult=null;completedSource=null;document.querySelector('#ai-result').replaceChildren();document.querySelector('#ai-source').replaceChildren();document.querySelector('#auto-candidates').replaceChildren();await multiPhotos.restore(draft.additionalPhotos);if(draft.result){showCompleted(draft.result,'restored');showRevisionAction(draft.result,value.resultSource);}renderRevision();feedbackMemory.refresh();updateHeadlineControls();designGuide.render();draw();document.querySelector('#ai-consent').checked=false;document.querySelector('#draft-status').textContent='下書きを読み込みました。';
+ if(!draft.validationA)document.querySelector('#ai-reference-mode').value='required';completedResult=null;completedSource=null;document.querySelector('#ai-result').replaceChildren();document.querySelector('#ai-source').replaceChildren();document.querySelector('#auto-candidates').replaceChildren();await multiPhotos.restore(draft.additionalPhotos);if(draft.result){showCompleted(draft.result,'restored');showRevisionAction(draft.result,value.resultSource);}feedbackMemory.refresh();updateHeadlineControls();designGuide.render();draw();document.querySelector('#ai-consent').checked=false;document.querySelector('#draft-status').textContent='下書きを読み込みました。';
  }finally{restoring=false;}
-}
-async function prepareRevision({group,image,instruction}){
- if(document.querySelector('#clear-draft').disabled)throw new Error('生成中は修正元を切り替えられません。');
- const next=captureCurrentDraft();
- next.resultSource=completedSource;
- next.additionalPhotos=(group.additionalImageDataUrls??[]).map((imageDataUrl,i)=>({file:new File([fromDataUrl(imageDataUrl)],`source-${i+2}.png`,{type:'image/png'}),imageDataUrl}));
- next.layout='single';
- next.settings=[{zoom:1,x:.5,y:.5},next.settings[1]];
- next.files=[new Blob([fromDataUrl(group.sourceImageDataUrl)],{type:'image/png'}),null];
- next.title=group.input.title;next.brief=group.input.brief;next.headline=group.input.headline??'';next.headlineMode=group.input.headlineMode??'manual';next.visualIntent=group.input.visualIntent;next.design=image.design??'auto';next.composition=image.composition??'auto';next.projectName=group.projectName??'';next.revision={instruction,parentImageId:image.id,imageDataUrl:image.result.imageDataUrl,sourceImageDataUrl:group.sourceImageDataUrl};
- const workspace=document.querySelector('#editor-workspace');
- workspace.disabled=true;
- try{
-  if(completedResult&&!accountState.enabled)await completeGallery.rememberLegacy(completedResult);
-  await applyImportedDraft(next);
-  usePlan.checked=false;
- }finally{workspace.disabled=false;}
- document.querySelector('#revision-instruction').focus();
- await checkAIStatus();
-}
-document.querySelector('#cancel-revision').addEventListener('click',()=>{if(document.querySelector('#clear-draft').disabled)return;clearRevision();scheduleDraft();});
-document.querySelector('#revision-instruction').addEventListener('input',()=>document.querySelector('#ai-consent').checked=false);
-function clearRevision(){
- document.querySelector('#ai-consent').checked=false;
- if(!activeRevision)return;
- activeRevision=null;renderRevision();checkAIStatus();
 }
 const attemptHistory=createAttemptHistory({root:document.querySelector('#attempt-history'),...(accountState.enabled?{storage:createAccountAttemptStorage()}:{}),download:downloadLocal});
 const exportAttempts=document.createElement('button');exportAttempts.type='button';exportAttempts.textContent='生成エラー確認用の履歴を保存（無料）';
@@ -528,7 +533,7 @@ exportAttempts.addEventListener('click',async()=>{
  catch(error){aiStatus.textContent='試行履歴を保存できません：'+error.message;}
  finally{exportAttempts.disabled=false;}
 });
-createEditorTools({root:document.querySelector('#editor-tools'),download:downloadLocal,captureDraft:async()=>{await saveQueue.catch(()=>{});return captureCurrentDraft();},restoreDraft:applyImportedDraft,isBusy:()=>document.querySelector('#clear-draft').disabled,setLocked:locked=>document.querySelector('#editor-workspace').disabled=locked,onPhoto:async file=>{const version=++versions[0],url=URL.createObjectURL(file);try{const image=new Image();image.src=url;await image.decode();if(version!==versions[0])return false;if(image.naturalWidth*image.naturalHeight>40000000)throw new Error('写真が大きすぎます。');storedFiles[0]=file;photos[0]=image;settings[0]={zoom:1,x:.5,y:.5};layout.value='single';activeRevision=null;renderRevision();const ranges=cards[0].querySelectorAll('input[type="range"]');['zoom','x','y'].forEach((key,n)=>ranges[n].value=settings[0][key]*100);draw();await autoLayouts();}finally{URL.revokeObjectURL(url);}}});
+createEditorTools({root:document.querySelector('#editor-tools'),download:downloadLocal,captureDraft:async()=>{await saveQueue.catch(()=>{});return captureCurrentDraft();},restoreDraft:applyImportedDraft,isBusy:()=>document.querySelector('#clear-draft').disabled,setLocked:locked=>document.querySelector('#editor-workspace').disabled=locked,onPhoto:async file=>{const version=++versions[0],url=URL.createObjectURL(file);try{const image=new Image();image.src=url;await image.decode();if(version!==versions[0])return false;if(image.naturalWidth*image.naturalHeight>40000000)throw new Error('写真が大きすぎます。');storedFiles[0]=file;photos[0]=image;settings[0]={zoom:1,x:.5,y:.5};layout.value='single';document.querySelector('#ai-consent').checked=false;const ranges=cards[0].querySelectorAll('input[type="range"]');['zoom','x','y'].forEach((key,n)=>ranges[n].value=settings[0][key]*100);draw();await autoLayouts();}finally{URL.revokeObjectURL(url);}}});
 
 restoreDraft();
 

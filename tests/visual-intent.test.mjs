@@ -59,6 +59,7 @@ test('versioned mood records survive import and private analysis without fabrica
 });
 
 test('editor offers atmosphere before optional manual design controls and persists it through the paid handler',async()=>{
- const html=await readFile(new URL('../frontend/editor.html',import.meta.url),'utf8'),editor=await readFile(new URL('../frontend/editor.js',import.meta.url),'utf8');assert.ok(html.indexOf('id="ai-visual-intent"')<html.indexOf('id="ai-advanced-design"'));assert.match(html,/<details id="ai-advanced-design"><summary>/);assert.match(html,/仕上がりのイメージ・見出しの指定・修正元の完成画像・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像を、サムネ工房のAPIを通じて外部の画像生成サービスへ送信/);
+ const html=await readFile(new URL('../frontend/editor.html',import.meta.url),'utf8'),editor=await readFile(new URL('../frontend/editor.js',import.meta.url),'utf8');assert.ok(html.indexOf('id="ai-visual-intent"')<html.indexOf('id="ai-advanced-design"'));assert.match(html,/<details id="ai-advanced-design"><summary>/);assert.match(html,/仕上がりのイメージ・見出しの指定・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像を、サムネ工房のAPIを通じて外部の画像生成サービスへ送信/);
+ assert.match(html,/<dialog id="revision-dialog"[\s\S]*?元写真・前の完成画像・修正コメントなどを外部の画像生成サービスに送信/);
  assert.match(editor,/visualIntent:document\.querySelector\('#ai-visual-intent'\)\.value/);assert.match(editor,/value=draft\.visualIntent/);assert.ok(editor.includes("['#ai-title','#ai-brief','#ai-visual-intent',"));
 });

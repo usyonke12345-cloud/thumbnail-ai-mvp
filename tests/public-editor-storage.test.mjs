@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {publicDraft,publicDraftSession,createPublicDraftSession,createAccountDraftSession} from '../frontend/editor-public-draft.js';
+import {createRevisionDialog,readRevisionParent} from '../frontend/editor-revision.js';
+import {hashBytes} from '../frontend/local-archive.js';
 import {freezeValidationA} from '../backend/validation-a.mjs';
 import {png,dataUrl} from './helpers/complete-png.mjs';
 
@@ -20,29 +22,47 @@ test('the public draft retains the original input paired with the finished image
  assert.equal((await session.load()).resultSource,undefined);
 });
 
-test('the public result action prepares an explicit revision comment without generating or spending a credit',async()=>{
- const code=await readFile(new URL('../frontend/editor.js',import.meta.url),'utf8');
- const action=code.slice(code.indexOf('function addRevisionAction('),code.indexOf('function showRevisionAction('));
- const comment=code.slice(code.indexOf('function revisionComment('),code.indexOf('function updateCompletedResultStatus('));
- const element=()=>({children:[],append(...items){this.children.push(...items);},setAttribute(){},addEventListener(_name,callback){this.click=callback;},focus(){}});
- const source={parentImageId:'production-123',sourceImageDataUrl:'original'};
- const root=element(),result={imageDataUrl:'completed'},prepared=[];
- const scope={document:{createElement:element,querySelector:()=>({disabled:false})},prepareRevision:async request=>prepared.push(request)};
- runInNewContext(action+comment,scope);
- scope.addRevisionAction(root,result,source);
- const panel=root.children[0],[summary,label,button,message]=panel.children,[input]=label.children;
- assert.equal(summary.textContent,'この画像を作り直す');
- input.value='  ';
- await button.click();
- assert.match(message.textContent,/入力/);
- assert.equal(prepared.length,0);
+test('the revision dialog identifies its picture and uses its own comment, consent and single dispatch',async()=>{
+ const label={},nodes=new Map(),generated=[];
+ const element=()=>({files:[],checked:false,value:'',events:{},addEventListener(type,fn){this.events[type]=fn;},focus(){this.focused=true;},closest(){return label;},removeAttribute(key){delete this[key];},reset(){
+  for(const node of nodes.values()){node.files=[];node.checked=false;node.value='';}
+ }});
+ const root={...element(),querySelector(key){if(!nodes.has(key))nodes.set(key,element());return nodes.get(key);},showModal(){this.open=true;},close(){this.open=false;this.events.close();}};
+ const dialog=createRevisionDialog({root,isBusy:()=>false,allowAdditional:()=>false,onGenerate:async payload=>{generated.push(payload);return true;},onComplete(){}});
+ const image={id:'saved-result',title:'以前の作品',result:{imageDataUrl:dataUrl(png())}};
+ const input=nodes.get('#revision-comment'),consent=nodes.get('#revision-consent'),message=nodes.get('#revision-status');
+ const submit=()=>nodes.get('form').events.submit({preventDefault(){}});
+ dialog.open({image});
+ assert.equal(input.focused,true);
+ input.value='見出しを上へ。';
+ await submit();
+ assert.match(message.textContent,/元写真/);
+ assert.equal(nodes.get('#revision-source-photo').focused,true);
+ assert.equal(generated.length,0);
+ root.close();
+ const sourceImageDataUrl=dataUrl(png(1280,720));
+ dialog.open({image,source:{sourceImageDataUrl}});
+ assert.equal(nodes.get('#revision-materials').hidden,true);
+ assert.equal(input.focused,true);
+ await submit();assert.match(message.textContent,/コメント/);
  input.value=' 見出しを上へ。\n色は白。 ';
- await button.click();
- assert.equal(prepared.length,1);
- assert.equal(prepared[0].instruction,'見出しを上へ。 色は白。');
- assert.equal(prepared[0].image.id,source.parentImageId);
- assert.equal(prepared[0].image.result,result);
- assert.equal(prepared[0].group,source);
+ await submit();assert.match(message.textContent,/同意|料金/);
+ assert.equal(generated.length,0);
+ consent.checked=true;
+ await submit();
+ assert.equal(generated.length,1);
+ assert.equal(generated[0].imageDataUrl,sourceImageDataUrl);
+ assert.deepEqual(generated[0].revision,{parentImageId:image.id,imageDataUrl:image.result.imageDataUrl,instruction:'見出しを上へ。 色は白。'});
+ assert.equal(root.open,false);
+});
+
+test('historical account images use the identified private PNG and reject a changed parent',async()=>{
+ const bytes=png(),image={id:'11111111-1111-4111-8111-111111111111',imageSha256:await hashBytes(bytes),imageUrl:'/irrelevant'};
+ let path;
+ const request=async url=>{path=url;return new Response(bytes);};
+ assert.equal(await readRevisionParent(image,{request}),dataUrl(bytes));
+ assert.equal(path,`/api/v1/account/productions/${image.id}/image`);
+ await assert.rejects(()=>readRevisionParent({...image,imageSha256:'0'.repeat(64)},{request}),/一致しません/);
 });
 
 test('public migration preserves photos and result while keeping the development freeze and feedback only in the original draft',async()=>{

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {runInNewContext} from 'node:vm';
+import {buildRevisionPayload} from '../frontend/editor-revision.js';
 import {validateComplete,generateComplete} from '../backend/generation/complete.mjs';
 import {createOpenAIBackgroundProvider} from '../backend/generation/openai.mjs';
 import {createEntry,addToGallery,comparisonBundle,comparisonReport,galleryCapacity} from '../frontend/complete-gallery-model.js';
@@ -56,7 +56,12 @@ test('HTTP accepts four bounded photos above the old freeze body cap without cal
  }finally{await new Promise(r=>server.close(r));}
 });
 
-test('the editor revision action restores all four sent photos, including the third additional photo',async()=>{
- const state=await gallery(),source=await readFile(new URL('../frontend/editor.js',import.meta.url),'utf8'),code=source.slice(source.indexOf('async function prepareRevision('),source.indexOf("document.querySelector('#cancel-revision')"));let applied;
- const nodes={'#clear-draft':{disabled:false},'#editor-workspace':{disabled:false},'#revision-instruction':{focus(){}}},scope={File,Blob,fromDataUrl:url=>Buffer.from(url.slice(22),'base64'),captureCurrentDraft:draft,document:{querySelector:id=>nodes[id]},completedResult:null,completedSource:null,usePlan:{checked:true},checkAIStatus:async()=>{},applyImportedDraft:async value=>applied=value};runInNewContext(code+';globalThis.prepare=prepareRevision;',scope);await scope.prepare({group:state.groups[0],image:state.images[0],instruction:'写真を自然に'});assert.equal(applied.additionalPhotos.length,3);assert.deepEqual(Array.from(applied.additionalPhotos,x=>x.imageDataUrl),sources.slice(1));assert.equal(applied.revision.sourceImageDataUrl,sources[0]);assert.equal(nodes['#editor-workspace'].disabled,false);assert.equal(scope.usePlan.checked,false);
+test('the public revision keeps all four original sources, including the third additional photo',async()=>{
+ const state=await gallery(),source=state.groups[0],image=state.images[0];
+ const payload=await buildRevisionPayload({image,source,instruction:'写真を自然に'});
+ assert.equal(payload.imageDataUrl,sources[0]);
+ assert.deepEqual(payload.additionalImageDataUrls,sources.slice(1));
+ assert.equal(payload.revision.parentImageId,image.id);
+ assert.equal(payload.revision.imageDataUrl,image.result.imageDataUrl);
+ assert.equal(payload.referenceMode,'off');
 });
