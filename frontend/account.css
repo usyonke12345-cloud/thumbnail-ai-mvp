@@ -23,3 +23,30 @@ button,.primary-link { font-weight:750; color:#18210c; }
 .google-button { background:white; color:#1f1f1f; }
 .google-button:hover:not(:disabled) { background:#f8faff; }
 #account-close>summary { color:#ffb5b0; }
+#billing-test-panel { scroll-margin-top:22px; }
+#billing-test-panel button:disabled { cursor:default; }
+#billing-test-panel article small { display:block; color:var(--account-muted); margin-bottom:8px; }
+#billing-test-panel article button { margin:4px 8px 4px 0; }
+.plan-choices { min-width:0; padding:0; margin:0; border:0; }
+.plan-choices legend { font-size:.9rem; font-weight:700; padding:0; margin-bottom:5px; }
+.plan-choices .storage-heading { font-size:.9rem; font-weight:700; margin:20px 0 8px; color:var(--account-ink); }
+.plan-choices .storage-choice small { line-height:1.55; }
+.plan-choices label {
+  display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:12px;
+  align-items:center; border:1px solid var(--account-line); border-radius:10px;
+  margin:8px 0; padding:14px; background:var(--account-raised);
+}
+.plan-choices:enabled label:has(input:enabled) { cursor:pointer; }
+.plan-choices label:has(input:checked) { border-color:var(--account-accent); background:#263125; }
+.plan-choices label:has(input:disabled:not(:checked)) { opacity:.65; }
+.plan-choices input[type=radio] { width:18px; height:18px; margin:0; padding:0; }
+#billing-test-panel input { accent-color:var(--account-accent); }
+.plan-choices strong,.plan-choices small { display:block; }
+.plan-choices strong { font-size:1rem; }
+.plan-choices small,.plan-terms { font-size:.85rem; line-height:1.65; color:var(--account-muted); font-weight:400; }
+.plan-choices b { font-size:1.2rem; font-variant-numeric:tabular-nums; }
+.plan-choices label:has(input:checked) b { color:var(--account-accent); }
+@media (max-width:400px) {
+  .plan-choices label { gap:8px; padding:10px; }
+  .plan-choices b { font-size:1rem; }
+}

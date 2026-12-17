@@ -16,6 +16,14 @@
 .editor-page .creation-history{margin-top:24px;scroll-margin-top:20px}
 .editor-page .creation-history-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
 .editor-page .creation-history-heading h2{margin:0}
+.editor-page .history-capacity,.editor-page .history-downloads{margin:14px 0;padding:14px 16px;border:1px solid #80889066;border-radius:12px;overflow-wrap:anywhere}
+.editor-page .history-capacity a{margin-left:14px;font-size:14px;display:inline-block}
+.editor-page .history-capacity p,.editor-page .history-downloads p{font-size:14px;margin:6px 0 0}
+.editor-page .history-downloads summary{cursor:pointer;font-weight:700}
+.editor-page .history-downloads>div{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid #80889055}
+.editor-page .history-downloads>div>div{flex:1 1 220px;min-width:0}
+.editor-page .history-downloads small{display:block}
+.editor-page .history-downloads button{font-size:13px;padding:8px 12px;min-height:40px}
 .editor-page .creation-history-heading button{font-size:14px;min-height:40px;padding:8px 12px}
 .editor-page .creation-history>p{font-size:14px}
 .editor-page .creation-history-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:18px;margin-top:18px}

@@ -17,7 +17,16 @@ test('billing contracts fix test prices and isolate test credits without exposin
  const sample=JSON.parse(await readFile(new URL('../docs/fixtures/billing-test.json',import.meta.url),'utf8'));
  assert.equal(sample.source,'synthetic');for(const [key,name]of [['status','BillingTestStatus'],['purchase','BillingTestPurchase'],['history','BillingTestHistory'],['confirmation','BillingTestConfirmation']])assert.ok(matches(sample[key],{$ref:'#/components/schemas/'+name}));
  assert.equal(matches({...sample.purchase,amount:1},{$ref:'#/components/schemas/BillingTestPurchase'}),false);assert.equal(matches({...sample.status,livePaymentsEnabled:true},{$ref:'#/components/schemas/BillingTestStatus'}),false);assert.equal(matches({...sample.status,secretKey:'must-not-appear'},{$ref:'#/components/schemas/BillingTestStatus'}),false);
- assert.equal(sample.realGenerationCredits.available,0);assert.equal(sample.confirmation.testCredits.available,10);assert.ok(spec.paths['/api/v1/account/billing/checkout'].post.security);assert.equal(spec.paths['/api/v1/billing/stripe/webhook'].post.security,undefined);
+ assert.equal(sample.realGenerationCredits.available,0);assert.equal(sample.confirmation.testCredits.available,100);assert.ok(spec.paths['/api/v1/account/billing/checkout'].post.security);assert.equal(spec.paths['/api/v1/billing/stripe/webhook'].post.security,undefined);
+ assert.ok(spec.paths['/api/v1/account/billing/orders/{id}/cancel'].post.security);
+ assert.ok(matches(sample.productionHistory,spec.components.schemas.AccountHistory));
+ assert.ok(matches(sample.storageReceipt,spec.components.schemas.BillingTestOrder));
+ assert.equal(matches({...sample.storageReceipt,credits:50},spec.components.schemas.BillingTestOrder),false);
+ assert.equal(matches({...sample.storageReceipt,amount:199},spec.components.schemas.BillingTestOrder),false);
+ assert.ok(matches({packId:'storage-50',testConsent:true},spec.components.schemas.BillingTestPurchase));
+ assert.equal(matches({...sample.confirmation.order,amount:1299},spec.components.schemas.BillingTestOrder),false);
+ assert.equal(matches({...sample.status.packs[2],months:1},spec.components.schemas.BillingTestPack),false);
+ assert.equal(matches({...sample.confirmation.order,packId:'test-10',amount:1000,currency:'jpy',credits:10},spec.components.schemas.BillingTestOrder),true);
 });
 
 test('Google contracts expose availability and an explicit password-confirmed link without leaking credentials',async()=>{

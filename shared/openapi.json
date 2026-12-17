@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Thumbnail AI MVP",
-    "version": "0.3.17",
+    "version": "0.3.19",
     "description": "Local SVG layout heuristics, opt-in paid complete PNG generation, and local PNG diagnostics. Complete PNG diagnostics are not a quality or CTR score. Optional account mode provides cookie sessions, owner-scoped production images, persistent credits and idempotent generation. Local development mode preserves previous APIs. Test-only Stripe Checkout uses an isolated test wallet; live payments and real credit purchase are not enabled."
   },
   "servers": [
@@ -1728,11 +1728,37 @@
       "post": {
         "operationId": "accountClose",
         "description": "Closes the signed-in account in the current preview and revokes all sessions. Pending generation or payment requests must be resolved first.",
-        "security": [{ "AccountSession": [] }],
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
         "parameters": [
-          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string", "format": "uri" } },
-          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } },
-          { "name": "X-Account-ID", "in": "header", "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Account-ID",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
@@ -1740,9 +1766,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["confirmation"],
+                "required": [
+                  "confirmation"
+                ],
                 "additionalProperties": false,
-                "properties": { "confirmation": { "const": "退会" } }
+                "properties": {
+                  "confirmation": {
+                    "const": "退会"
+                  }
+                }
               }
             }
           }
@@ -1750,12 +1782,63 @@
         "responses": {
           "200": {
             "description": "Account closed",
-            "content": { "application/json": { "schema": { "type": "object", "required": ["ok"], "additionalProperties": false, "properties": { "ok": { "const": true } } } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
           },
-          "400": { "description": "Confirmation missing or incorrect", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "401": { "description": "Login required", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "403": { "description": "Invalid origin or CSRF token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "409": { "description": "Pending generation or checkout, or the active account changed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "400": {
+            "description": "Confirmation missing or incorrect",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid origin or CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pending generation or checkout, or the active account changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2383,7 +2466,7 @@
     "/api/v1/account/billing/checkout": {
       "post": {
         "operationId": "billingTestCheckout",
-        "description": "Server fixes 10 test credits / JPY 1000. Only sk_test_/rk_test_ keys accepted. Reuses an owner idempotency key and a persisted Stripe idempotency key after lost responses. No credit grant here. Default Stripe Session expiration; ambiguous unbound requests older than 23 hours stop for reconciliation.",
+        "description": "USD test checkout. The server fixes price and allowance. Storage lasts one month independently of generation purchases and adds no generation credits. The trial is limited to the first USD generation purchase. Existing JPY receipts can only be resumed. Reuse the same key and offer after an interrupted checkout. No live payments.",
         "security": [
           {
             "AccountSession": []
@@ -2734,6 +2817,135 @@
           },
           "415": {
             "description": "application/json required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Test payment configuration or upstream verification unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/billing/orders/{id}/cancel": {
+      "post": {
+        "operationId": "billingTestCancel",
+        "description": "Expire an unpaid open Stripe test session owned by the authenticated user and reconcile its verified status. A payment that completed first is retained.",
+        "security": [
+          {
+            "AccountSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Account-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTestConfirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fixed test purchase or signed notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or CSRF mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not enabled or owner order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account changed, payment mismatch or pending reconciliation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -5150,7 +5362,9 @@
         "required": [
           "images",
           "jobs",
-          "credits"
+          "credits",
+          "storage",
+          "downloads"
         ],
         "properties": {
           "images": {
@@ -5194,7 +5408,8 @@
                   "pattern": "^/api/v1/account/productions/[a-f0-9-]{36}/image$"
                 }
               }
-            }
+            },
+            "maxItems": 50
           },
           "jobs": {
             "type": "array",
@@ -5234,6 +5449,44 @@
           },
           "credits": {
             "$ref": "#/components/schemas/AccountCredits"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/ProductionStorage"
+          },
+          "downloads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "title",
+                "capturedAt",
+                "imageUrl",
+                "downloadUntil"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "capturedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "imageUrl": {
+                  "type": "string",
+                  "pattern": "^/api/v1/account/productions/[a-f0-9-]{36}/image$"
+                },
+                "downloadUntil": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Exclusive deadline. These images are available only for download and deletion."
+                }
+              }
+            }
           }
         }
       },
@@ -5339,6 +5592,11 @@
           "revoked": {
             "type": "integer",
             "minimum": 0
+          },
+          "expired": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Unused monthly test credits from past windows."
           }
         }
       },
@@ -5351,28 +5609,106 @@
           "amount",
           "currency",
           "name",
-          "testOnly"
+          "testOnly",
+          "label",
+          "months"
         ],
         "properties": {
           "id": {
-            "const": "test-10"
+            "enum": [
+              "trial-15",
+              "month-100",
+              "half-100"
+            ]
           },
           "credits": {
-            "const": 10
+            "type": "integer",
+            "minimum": 1
           },
           "amount": {
-            "const": 1000
+            "type": "integer",
+            "minimum": 1,
+            "description": "Minor currency units (US cents or legacy yen)."
           },
           "currency": {
-            "const": "jpy"
+            "const": "usd"
           },
           "name": {
             "type": "string"
           },
           "testOnly": {
             "const": true
+          },
+          "label": {
+            "type": "string"
+          },
+          "months": {
+            "enum": [
+              0,
+              1,
+              6
+            ]
           }
-        }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "id": {
+                "const": "trial-15"
+              },
+              "credits": {
+                "const": 15
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 199
+              },
+              "months": {
+                "const": 0
+              }
+            }
+          },
+          {
+            "properties": {
+              "id": {
+                "const": "month-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 1299
+              },
+              "months": {
+                "const": 1
+              }
+            }
+          },
+          {
+            "properties": {
+              "id": {
+                "const": "half-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 7699
+              },
+              "months": {
+                "const": 6
+              }
+            }
+          }
+        ]
       },
       "BillingTestStatus": {
         "type": "object",
@@ -5385,7 +5721,11 @@
           "note",
           "configured",
           "webhookConfigured",
-          "testCredits"
+          "testCredits",
+          "trialEligible",
+          "activePlan",
+          "storage",
+          "storageAddOn"
         ],
         "properties": {
           "version": {
@@ -5402,8 +5742,9 @@
             "items": {
               "$ref": "#/components/schemas/BillingTestPack"
             },
-            "minItems": 1,
-            "maxItems": 1
+            "minItems": 3,
+            "maxItems": 3,
+            "uniqueItems": true
           },
           "note": {
             "type": "string"
@@ -5416,6 +5757,102 @@
           },
           "testCredits": {
             "$ref": "#/components/schemas/BillingTestCredits"
+          },
+          "trialEligible": {
+            "type": "boolean",
+            "description": "Eligibility for the first USD generation purchase. Buying storage alone does not use the trial."
+          },
+          "activePlan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "description": "A prepaid term starts on first payment confirmation. Japan time, clamped to the last day of short months. Monthly test credits do not roll over.",
+            "required": [
+              "packId",
+              "month",
+              "months",
+              "endsAt",
+              "nextResetAt"
+            ],
+            "properties": {
+              "packId": {
+                "enum": [
+                  "month-100",
+                  "half-100"
+                ]
+              },
+              "month": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6
+              },
+              "months": {
+                "enum": [
+                  1,
+                  6
+                ]
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "nextResetAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "storage": {
+            "$ref": "#/components/schemas/ProductionStorage"
+          },
+          "storageAddOn": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "amount",
+              "currency",
+              "months",
+              "limit",
+              "credits",
+              "testOnly",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "const": "storage-50"
+              },
+              "label": {
+                "const": "制作履歴を50枚に拡張"
+              },
+              "amount": {
+                "const": 149
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "months": {
+                "const": 1
+              },
+              "limit": {
+                "const": 50
+              },
+              "credits": {
+                "const": 0
+              },
+              "testOnly": {
+                "const": true
+              },
+              "name": {
+                "const": "サムネ工房 制作履歴を合計50枚まで保存・1か月（テスト用・生成枠なし）"
+              }
+            }
           }
         }
       },
@@ -5428,7 +5865,14 @@
         ],
         "properties": {
           "packId": {
-            "const": "test-10"
+            "enum": [
+              "trial-15",
+              "month-100",
+              "half-100",
+              "test-10",
+              "storage-50"
+            ],
+            "description": "test-10 only for resuming an existing checkout."
           },
           "testConsent": {
             "const": true
@@ -5457,16 +5901,28 @@
             "format": "uuid"
           },
           "packId": {
-            "const": "test-10"
+            "enum": [
+              "trial-15",
+              "month-100",
+              "half-100",
+              "test-10",
+              "storage-50"
+            ]
           },
           "credits": {
-            "const": 10
+            "type": "integer",
+            "minimum": 0
           },
           "amount": {
-            "const": 1000
+            "type": "integer",
+            "minimum": 1,
+            "description": "Minor currency units (US cents or legacy yen)."
           },
           "currency": {
-            "const": "jpy"
+            "enum": [
+              "usd",
+              "jpy"
+            ]
           },
           "mode": {
             "const": "test"
@@ -5503,7 +5959,89 @@
             ],
             "pattern": "^[-a-zA-Z0-9_]{16,120}$"
           }
-        }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "packId": {
+                "const": "trial-15"
+              },
+              "credits": {
+                "const": 15
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 199
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "month-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 1299
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "half-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 7699
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "test-10"
+              },
+              "credits": {
+                "const": 10
+              },
+              "currency": {
+                "const": "jpy"
+              },
+              "amount": {
+                "const": 1000
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "storage-50"
+              },
+              "credits": {
+                "const": 0
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 149
+              }
+            }
+          }
+        ]
       },
       "BillingTestHistory": {
         "type": "object",
@@ -5540,6 +6078,53 @@
             "$ref": "#/components/schemas/BillingTestCredits"
           }
         }
+      },
+      "ProductionStorage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "limit",
+          "endsAt"
+        ],
+        "description": "The account can revise its latest seven images, or fifty until the prepaid storage add-on ends. Other images remain downloadable for 30 days from displacement.",
+        "properties": {
+          "limit": {
+            "enum": [
+              7,
+              50
+            ]
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "limit": {
+                "const": 7
+              },
+              "endsAt": {
+                "const": null
+              }
+            }
+          },
+          {
+            "properties": {
+              "limit": {
+                "const": 50
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
       }
     },
     "securitySchemes": {

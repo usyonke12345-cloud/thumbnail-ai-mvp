@@ -6,6 +6,8 @@ import {ApiError} from '../../shared/contracts.mjs';
 import {isCompletePngDataUrl} from '../../shared/complete-images.mjs';
 import {decodePng} from '../scoring/png.mjs';
 import {createBillingStore} from '../billing/store.mjs';
+import {BASIC_HISTORY_LIMIT} from '../billing/catalog.mjs';
+import {createProductionHistory} from './production-history.mjs';
 import {BACKUP_AGE_MS,DAY_MS,closureJournalPath,eraseAccountRows,openClosureJournal} from './closures.mjs';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -30,17 +32,32 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
  function jobResponse(userId,job){
   if(job.status==='failed'){const saved=JSON.parse(job.error_json);throw new ApiError(saved.status,saved.code,saved.message);}
   if(job.status!=='complete')fail(409,'GENERATION_PENDING','この生成は処理中、または結果を確認中です。制作履歴を確認してください。同じ処理を再実行していません。');
-  const value=JSON.parse(job.response_json),images=db.prepare('SELECT * FROM productions WHERE user_id=? AND job_id=?').all(userId,job.id);
+  const value=JSON.parse(job.response_json),images=productions.replay(userId,job.id,clock());
   const restore=(result,index)=>{const image=images.find(row=>row.item_index===index);if(!image)fail(410,'PRODUCTION_DELETED','保存画像は削除されています。同じ生成を再実行していません。');return {...result,imageDataUrl:'data:image/png;base64,'+Buffer.from(image.png).toString('base64')};};
   return value.mode==='ai_complete_batch'?{...value,items:value.items.map((item,index)=>item.result?{...item,result:restore(item.result,index)}:item)}:restore(value,0);
  }
- const billing=createBillingStore({db,clock}),closures=openClosureJournal(closureJournalPath(filename));
+ const productions=transaction(()=> {
+  const history=createProductionHistory(db);
+  if(!history.initialized){
+   // Existing owners receive a full download period from migration day.
+   const now=clock();
+   for(const {user_id} of db.prepare('SELECT DISTINCT user_id FROM productions').all())
+    history.rebalance(user_id,{limit:BASIC_HISTORY_LIMIT,endsAt:null},now);
+  }
+  return history;
+ });
+ const billing=createBillingStore({db,clock,onStorageChange:productions.rebalance}),closures=openClosureJournal(closureJournalPath(filename));
+ const rebalance=(userId,now=clock())=>productions.rebalance(userId,billing.summary(userId,now).storage,now);
  function applyClosures(){
   const ids=closures.rows().filter(row=>db.prepare('SELECT 1 FROM accounts WHERE id=?').get(row.account_id));
   if(ids.length)transaction(()=>{for(const row of ids)eraseAccountRows(db,row.account_id);});
  }
- try{applyClosures();}catch(error){closures.close();db.close();throw error;}
- return {close:()=>{closures.close();db.close();},balance,billing,
+ const sweepExpired=()=>productions.sweep(clock());
+ try{applyClosures();sweepExpired();}catch(error){closures.close();db.close();throw error;}
+ const cleanup=filename===':memory:'?null:setInterval(()=>{
+  try{sweepExpired();}catch{console.error('Could not remove expired production images. Retrying in one minute.');}
+ },60000).unref();
+ return {close:()=>{clearInterval(cleanup);closures.close();db.close();},balance,billing,sweepExpired,
   reconcileClosures(){applyClosures();closures.prune(clock()-BACKUP_AGE_MS-DAY_MS);},
   closeAccount(userId){
    return transaction(()=>{
@@ -95,6 +112,7 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
    }
    return transaction(()=>{const saved=db.prepare('SELECT * FROM generation_jobs WHERE id=? AND user_id=?').get(job.id,job.user_id);if(saved?.status!=='running')fail(409,'GENERATION_STATE','生成の確定状態を確認してください。');
     for(const image of images)db.prepare('INSERT INTO productions VALUES(?,?,?,?,?,?,?,?,?)').run(image.id,job.user_id,job.id,image.index,title,clock(),JSON.stringify(image.result),image.bytes,image.sha256);
+    if(images.length)rebalance(job.user_id);
     const used=images.length,returned=job.quantity-used;db.prepare('UPDATE accounts SET held=held-?,used=used+?,available=available+? WHERE id=?').run(job.quantity,used,returned,job.user_id);
     if(used)credit(job.user_id,'consume',used,job.id);if(returned)credit(job.user_id,'refund',returned,job.id);
     const settlement={jobId:job.id,credits:balance(job.user_id)};value.accountGeneration=settlement;
@@ -109,9 +127,18 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
   });},
   recoverStale(){db.prepare("UPDATE generation_jobs SET status='unknown' WHERE status='running' AND created_at<?").run(clock()-10*60*1000);},
   refundUnknown(jobId){return transaction(()=>{const job=db.prepare("SELECT * FROM generation_jobs WHERE id=? AND status='unknown'").get(jobId);if(!job)throw Error('An unknown job is required');db.prepare('UPDATE accounts SET held=held-?,available=available+? WHERE id=?').run(job.quantity,job.quantity,job.user_id);credit(job.user_id,'refund',job.quantity,job.id);db.prepare("UPDATE generation_jobs SET status='failed',finished_at=?,error_json=? WHERE id=?").run(clock(),JSON.stringify({status:409,code:'GENERATION_RECONCILED',message:'結果の照合後に生成枠を戻しました。この受付は再実行していません。'}),job.id);return balance(job.user_id);});},
-  history(userId){return {images:db.prepare('SELECT id,job_id,item_index,title,created_at,result_json,sha256 FROM productions WHERE user_id=? ORDER BY created_at DESC,id').all(userId).map(row=>({id:row.id,groupId:row.job_id,title:row.title,capturedAt:new Date(row.created_at).toISOString(),imageSha256:row.sha256,result:JSON.parse(row.result_json),imageUrl:'/api/v1/account/productions/'+row.id+'/image'})),jobs:db.prepare('SELECT id,quantity,status,created_at FROM generation_jobs WHERE user_id=? ORDER BY created_at DESC LIMIT 20').all(userId).map(row=>({id:row.id,quantity:row.quantity,status:row.status,createdAt:new Date(row.created_at).toISOString()})),credits:balance(userId)};},
-  image(userId,id){return db.prepare('SELECT png FROM productions WHERE id=? AND user_id=?').get(id,userId)?.png;},
-  removeImage(userId,id){const result=db.prepare('DELETE FROM productions WHERE id=? AND user_id=?').run(id,userId);if(!result.changes)fail(404,'NOT_FOUND','制作画像がありません。');},
+  history(userId){
+   const now=clock(),{storage}=billing.summary(userId,now);
+   const jobs=db.prepare('SELECT id,quantity,status,created_at FROM generation_jobs WHERE user_id=? ORDER BY created_at DESC LIMIT 20')
+    .all(userId).map(row=>({id:row.id,quantity:row.quantity,status:row.status,createdAt:new Date(row.created_at).toISOString()}));
+   return {...productions.list(userId,now),storage,jobs,credits:balance(userId)};
+  },
+  image(userId,id,{download=false}={}){return productions.image(userId,id,clock(),download);},
+  removeImage(userId,id){return transaction(()=>{
+   const result=db.prepare('DELETE FROM productions WHERE id=? AND user_id=?').run(id,userId);
+   if(!result.changes)fail(404,'NOT_FOUND','制作画像がありません。');
+   rebalance(userId);
+  });},
   audit:userId=>db.prepare('SELECT kind,quantity,reference FROM credit_ledger WHERE user_id=? ORDER BY created_at,rowid').all(userId)
  };
 }

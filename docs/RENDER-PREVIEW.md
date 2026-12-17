@@ -8,7 +8,7 @@
 2. 最初のデプロイが成功したら、Renderの画面に表示されたHTTPS URLで紹介ページと `/api/v1/health` を開く。起動時に `RENDER_EXTERNAL_URL` を読み取るため、サービス名からURLを推測する必要はない。初回は空のDBを永続ディスクの `/var/data/accounts/app.sqlite` に作る。 [RenderのURL設定](https://render.com/docs/environment-variables)
 3. Google CloudのWeb OAuthクライアントに、表示されたホストの `/api/v1/account/google/callback` を承認済みリダイレクトURIとして追加する。RenderのEnvironmentに `GOOGLE_OAUTH_CLIENT_ID` と `GOOGLE_OAUTH_CLIENT_SECRET` をセットで保存する。 [Googleの設定手順](https://developers.google.com/identity/protocols/oauth2/web-server)
 4. Stripeのサンドボックスで、表示されたホストの `/api/v1/billing/stripe/webhook` に、このアカウントの通知を送る宛先を作る。Checkoutと返金・異議申し立てのイベントを選び、RenderのEnvironmentに `STRIPE_TEST_SECRET_KEY` と、この宛先の `STRIPE_TEST_WEBHOOK_SECRET` をセットで保存する。CLI転送用の署名キーはローカル検証専用。 [Stripeの通知設定](https://docs.stripe.com/webhooks)
-5. 設定を適用してデプロイし、Render Shellで `npm run deploy:check` を実行する。公開URLでGoogleログイン、10枚分のテスト決済、Stripeからの通知による反映、再起動後の残高保持を確認する。
+5. 設定を適用してデプロイし、Render Shellで `npm run deploy:check` を実行する。公開URLでGoogleログイン、[前払いプランのテスト決済](BILLING.md)、Stripeからの通知による反映、再起動後の残高保持を確認する。
 
 通知のイベントは `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.async_payment_failed`、`checkout.session.expired`、`charge.refunded`、`charge.dispute.created`。署名付き通知とStripe APIでの照合ができてから、テスト用の枠を加算する。
 

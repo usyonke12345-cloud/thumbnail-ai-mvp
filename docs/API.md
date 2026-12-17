@@ -1,5 +1,9 @@
 # v1 API / 生成と評価の境界
 
+2026-12-18　OpenAPI 0.3.19。認証済みの `GET /api/v1/account/productions` は作り直せる `images`、期限付きの `downloads` と保存枠 `storage` を返す。期限は `downloadUntil` の直前まで。PNG取得は同じ本人確認付きURLで、期限後は404。決済statusにも `storage` と `storageAddOn` を追加。`storage-50` は149米セント、生成枠0枚。決済と同じトランザクションで保存期限を更新する。新しいSQLiteの `production_downloads` テーブルは既存の完成PNGに紐付く。API・サーバー・DBの自動移行・期限削除は相互レビュー対象。生成・採点契約と依存パッケージは変更なし。[テスト用応答](fixtures/billing-test.json)・[期限の仕様](BILLING.md#保存オプション)
+
+2026-12-16　OpenAPI 0.3.18。テスト決済の `GET /api/v1/account/billing/status` が米ドル建て3プランと `trialEligible`、`activePlan` を返す。購入時は `packId` で選択し、金額・通貨・月ごとの枚数はサーバーで確定する。注文の `credits` は期間プランでは1か月分、`amount` は全期間のセント数。旧 `test-10` は元の受付IDでの再開に限る。本人の未払い受付は `POST /api/v1/account/billing/orders/{id}/cancel` で照合・終了できる。残高の `expired` は失効分があれば返す。旧クライアントは更新が必要。決済以外の契約・DB構造・依存関係は同じ。サーバーと共有契約は相互レビュー対象。[テスト条件](BILLING.md)・[応答例](fixtures/billing-test.json)
+
 2026-12-15：公開エディターの作り直しを専用画面に分けた。制作履歴の既存の認証済みPNG取得経路から修正元を読み込み、同じ1枚生成APIの `revision` 入力へ渡す。追加する配信経路はエディター用の静的JSのみ。認証、JSON契約、写真の保存範囲は従来どおり。
 
 2026-12-14：運営者プレビューでも既存の `revision` 入力を利用できる。修正元は同じアカウントの制作画像IDとPNGの内容を照合する。1枚の元写真と修正元のPNGを送る1回の編集で、通常の試験生成と同じ上限に数える。公開エディターでは、直近の結果と対応する元写真・入力をブラウザーの下書きから復元できる。

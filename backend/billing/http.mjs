@@ -13,7 +13,7 @@ export async function billingRoutes({req,res,path,accounts,billing,send}){
  if(path==='/api/v1/account/billing/status'&&req.method==='GET'){send(200,await service.status(req));return true;}
  if(path==='/api/v1/account/billing/orders'&&req.method==='GET'){send(200,service.orders(req));return true;}
  if(path==='/api/v1/account/billing/checkout'&&req.method==='POST'){send(200,await service.checkout(req,await readAccountJson(req)));return true;}
- const confirm=path.match(/^\/api\/v1\/account\/billing\/orders\/([a-f0-9-]{36})\/confirm$/);
- if(confirm&&req.method==='POST'){send(200,await service.confirm(req,confirm[1]));return true;}
+ const action=path.match(/^\/api\/v1\/account\/billing\/orders\/([a-f0-9-]{36})\/(confirm|cancel)$/);
+ if(action&&req.method==='POST'){send(200,await service[action[2]](req,action[1]));return true;}
  throw new ApiError(404,'NOT_FOUND','ページがありません。');
 }

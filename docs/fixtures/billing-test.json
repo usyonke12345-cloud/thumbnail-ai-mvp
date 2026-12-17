@@ -2,44 +2,83 @@
   "source": "synthetic",
   "description": "No real payment, key, customer or image. Test credits never fund real generation.",
   "status": {
-    "version": "credit-pack-test-2026-11-24",
+    "version": "prepaid-test-2026-12-18",
     "mode": "test",
     "livePaymentsEnabled": false,
     "packs": [
       {
-        "id": "test-10",
-        "credits": 10,
-        "amount": 1000,
-        "currency": "jpy",
-        "name": "サムネ工房 10枚分（テスト用）",
-        "testOnly": true
+        "id": "trial-15",
+        "label": "初回お試し",
+        "amount": 199,
+        "credits": 15,
+        "months": 0,
+        "currency": "usd",
+        "testOnly": true,
+        "name": "サムネ工房 初回お試し・15枚（テスト用）"
+      },
+      {
+        "id": "month-100",
+        "label": "1か月",
+        "amount": 1299,
+        "credits": 100,
+        "months": 1,
+        "currency": "usd",
+        "testOnly": true,
+        "name": "サムネ工房 1か月・毎月100枚・一括払い（テスト用）"
+      },
+      {
+        "id": "half-100",
+        "label": "6か月",
+        "amount": 7699,
+        "credits": 100,
+        "months": 6,
+        "currency": "usd",
+        "testOnly": true,
+        "name": "サムネ工房 6か月・毎月100枚・一括払い（テスト用）"
       }
     ],
-    "note": "テスト専用。正式価格は未定。",
-    "configured": false,
-    "webhookConfigured": false,
+    "trialEligible": true,
+    "activePlan": null,
+    "note": "米ドル建てのテスト決済です。自動更新・月ごとの繰り越しはありません。確認用残高は実際の画像生成には使えません。",
+    "configured": true,
+    "webhookConfigured": true,
     "testCredits": {
       "available": 0,
       "granted": 0,
       "revoked": 0
+    },
+    "storageAddOn": {
+      "id": "storage-50",
+      "label": "制作履歴を50枚に拡張",
+      "amount": 149,
+      "currency": "usd",
+      "months": 1,
+      "limit": 50,
+      "credits": 0,
+      "testOnly": true,
+      "name": "サムネ工房 制作履歴を合計50枚まで保存・1か月（テスト用・生成枠なし）"
+    },
+    "storage": {
+      "limit": 7,
+      "endsAt": null
     }
   },
   "purchase": {
-    "packId": "test-10",
+    "packId": "half-100",
     "testConsent": true
   },
   "history": {
     "orders": [
       {
         "id": "00000000-0000-4000-8000-000000000001",
-        "packId": "test-10",
-        "credits": 10,
-        "amount": 1000,
-        "currency": "jpy",
+        "packId": "half-100",
+        "credits": 100,
+        "amount": 7699,
+        "currency": "usd",
         "mode": "test",
         "status": "open",
-        "createdAt": "2026-11-24T00:00:00.000Z",
-        "updatedAt": "2026-11-24T00:00:00.000Z",
+        "createdAt": "2026-12-16T01:00:00.000Z",
+        "updatedAt": "2026-12-16T01:00:00.000Z",
         "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_SYNTHETIC",
         "retryKey": null
       }
@@ -53,20 +92,20 @@
   "confirmation": {
     "order": {
       "id": "00000000-0000-4000-8000-000000000001",
-      "packId": "test-10",
-      "credits": 10,
-      "amount": 1000,
-      "currency": "jpy",
+      "packId": "half-100",
+      "credits": 100,
+      "amount": 7699,
+      "currency": "usd",
       "mode": "test",
       "status": "paid",
-      "createdAt": "2026-11-24T00:00:00.000Z",
-      "updatedAt": "2026-11-24T00:00:00.000Z",
+      "createdAt": "2026-12-16T01:00:00.000Z",
+      "updatedAt": "2026-12-16T01:00:00.000Z",
       "checkoutUrl": null,
       "retryKey": null
     },
     "testCredits": {
-      "available": 10,
-      "granted": 10,
+      "available": 100,
+      "granted": 100,
       "revoked": 0
     }
   },
@@ -75,5 +114,41 @@
     "held": 0,
     "used": 0,
     "granted": 0
+  },
+  "storageReceipt": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "packId": "storage-50",
+    "credits": 0,
+    "amount": 149,
+    "currency": "usd",
+    "mode": "test",
+    "status": "paid",
+    "createdAt": "2026-12-16T01:00:00.000Z",
+    "updatedAt": "2026-12-16T01:00:00.000Z",
+    "checkoutUrl": null,
+    "retryKey": null
+  },
+  "productionHistory": {
+    "storage": {
+      "limit": 7,
+      "endsAt": null
+    },
+    "images": [],
+    "downloads": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "title": "Synthetic",
+        "capturedAt": "2026-12-10T02:00:00.000Z",
+        "downloadUntil": "2027-01-17T01:00:00.000Z",
+        "imageUrl": "/api/v1/account/productions/00000000-0000-4000-8000-000000000003/image"
+      }
+    ],
+    "jobs": [],
+    "credits": {
+      "available": 0,
+      "held": 0,
+      "used": 0,
+      "granted": 0
+    }
   }
 }

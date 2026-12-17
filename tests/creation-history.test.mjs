@@ -9,6 +9,18 @@ function dom(){
  const root=document.createElement('section'),all=node=>[node,...node.children.flatMap(all)];return {document,root,find:fn=>all(root).find(fn),findAll:fn=>all(root).filter(fn)};
 }
 const payload={title:'制作した動画',headlineMode:'auto',headline:null,visualIntent:'自然な写真',imageDataUrl:dataUrl(png(1280,720))};
+test('overflow has a dated owner download and no revision or thumbnail loading',async()=>{
+ const id='00000000-0000-4000-8000-000000000004',view=dom();
+ const storage={remote:true,async loadForExport(){return {images:[],groups:[],storage:{limit:7,endsAt:null},downloads:[
+  {id,title:'前の作品',capturedAt:'2026-12-10T14:00:00Z',downloadUntil:'2027-01-17T15:00:00Z',imageUrl:'/api/v1/account/productions/'+id+'/image'},
+  {id,title:'拒否',imageUrl:'https://untrusted.invalid/'}
+ ]};}};
+ await createCreationHistory({...view,storage,onRevise:()=>assert.fail()}).ready;
+ assert.ok(view.find(x=>x.textContent==='保存中 0 / 7枚'));
+ assert.ok(view.find(x=>x.tag==='small'&&x.textContent.includes('2027年1月18日')));
+ assert.equal(view.findAll(x=>x.download).length,1);
+ assert.equal(view.findAll(x=>x.tag==='img'||x.textContent==='作り直す').length,0);
+});
 const result={imageDataUrl:dataUrl(png()),generation_version:'ai-complete-0.16.0',limitations:['確認用の人工画像']};
 
 test('history browsing and refresh only read saved images, preserve reviews, and offer PNG downloads in newest-first order',async()=>{
