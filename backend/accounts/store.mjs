@@ -12,7 +12,7 @@ import {BACKUP_AGE_MS,DAY_MS,closureJournalPath,eraseAccountRows,openClosureJour
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const fail=(status,code,message)=>{throw new ApiError(status,code,message);};
-export function createAccountStore({filename,clock=()=>Date.now()}={}){
+export function createAccountStore({filename,live=false,clock=()=>Date.now()}={}){
  if(!filename)throw Error('An account database path is required');
  if(filename!==':memory:')mkdirSync(dirname(filename),{recursive:true});
  const db=new DatabaseSync(filename);db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON; PRAGMA busy_timeout=5000;
@@ -27,7 +27,7 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
  CREATE TABLE IF NOT EXISTS google_login_flows(state_hash TEXT PRIMARY KEY,browser_hash TEXT NOT NULL,nonce TEXT NOT NULL,verifier TEXT NOT NULL,mode TEXT NOT NULL,user_id TEXT REFERENCES accounts(id),session_hash TEXT,client_id TEXT NOT NULL,expires_at INTEGER NOT NULL);`);
  const transaction=fn=>{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(error){db.exec('ROLLBACK');throw error;}};
  const credit=(userId,kind,quantity,reference)=>db.prepare('INSERT INTO credit_ledger VALUES(?,?,?,?,?,?)').run(randomUUID(),userId,kind,quantity,reference,clock());
- const balance=userId=>{const row=db.prepare('SELECT available,held,used,granted FROM accounts WHERE id=?').get(userId);if(!row)fail(401,'AUTH_REQUIRED','ログインしてください。');return {...row};};
+ const balance=userId=>{const row=db.prepare('SELECT available,held,used,granted FROM accounts WHERE id=?').get(userId);if(!row)fail(401,'AUTH_REQUIRED','ログインしてください。');return live?billing.usage.balance(userId,clock()):{...row};};
  const publicAccount=row=>row?{id:row.id,email:row.email,createdAt:new Date(row.created_at).toISOString()}:null;
  function jobResponse(userId,job){
   if(job.status==='failed'){const saved=JSON.parse(job.error_json);throw new ApiError(saved.status,saved.code,saved.message);}
@@ -46,7 +46,9 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
   }
   return history;
  });
- const billing=createBillingStore({db,clock,onStorageChange:productions.rebalance}),closures=openClosureJournal(closureJournalPath(filename));
+ const sandboxBilling=createBillingStore({db,clock,onStorageChange:productions.rebalance});
+ const billing=live?createBillingStore({db,clock,live:true,onStorageChange:productions.rebalance}):sandboxBilling;
+ const closures=openClosureJournal(closureJournalPath(filename));
  const rebalance=(userId,now=clock())=>productions.rebalance(userId,billing.summary(userId,now).storage,now);
  function applyClosures(){
   const ids=closures.rows().filter(row=>db.prepare('SELECT 1 FROM accounts WHERE id=?').get(row.account_id));
@@ -63,7 +65,8 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
    return transaction(()=>{
     const credits=balance(userId);
     if(credits.held)fail(409,'CLOSE_ACCOUNT_PENDING','結果を確認中の生成があります。制作履歴かお問い合わせ欄をご確認ください。');
-    if(db.prepare("SELECT 1 FROM billing_test_orders WHERE user_id=? AND status IN ('open','pending','creating')").get(userId))fail(409,'CLOSE_ACCOUNT_PENDING','確認中のテスト注文があります。購入履歴かお問い合わせ欄をご確認ください。');
+    if(live&&db.prepare("SELECT 1 FROM billing_live_orders WHERE user_id=? AND status IN ('open','pending','creating')").get(userId))fail(409,'CLOSE_ACCOUNT_PENDING','確認中の注文があります。購入履歴をご確認ください。');
+    if(!live&&db.prepare("SELECT 1 FROM billing_test_orders WHERE user_id=? AND status IN ('open','pending','creating')").get(userId))fail(409,'CLOSE_ACCOUNT_PENDING','確認中のテスト注文があります。購入履歴かお問い合わせ欄をご確認ください。');
     closures.record(userId,clock());
     eraseAccountRows(db,userId);
    });
@@ -86,15 +89,16 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
   addSession(tokenHash,userId,expiresAt){transaction(()=>{db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(clock());db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(tokenHash,userId,expiresAt);});},
   removeSession:tokenHash=>db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash),
   rate(key,maximum,windowMs){return transaction(()=>{const now=clock();db.prepare('DELETE FROM account_limits WHERE expires_at<=?').run(now);const row=db.prepare('SELECT * FROM account_limits WHERE key=?').get(key);if(row&&row.count>=maximum)fail(429,'AUTH_RATE_LIMIT','操作が続いています。しばらく待ってからお試しください。');db.prepare('INSERT INTO account_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1').run(key,now+windowMs);});},
-  grant(userId,quantity,reference){if(!Number.isSafeInteger(quantity)||quantity<1||quantity>10000||typeof reference!=='string'||!reference.trim()||reference.length>160)throw Error('A positive grant and unique reference are required');return transaction(()=>{balance(userId);const previous=db.prepare("SELECT quantity FROM credit_ledger WHERE user_id=? AND kind='grant' AND reference=?").get(userId,reference);if(previous){if(previous.quantity!==quantity)throw Error('Grant reference already has a different quantity');return balance(userId);}credit(userId,'grant',quantity,reference);db.prepare('UPDATE accounts SET available=available+?,granted=granted+? WHERE id=?').run(quantity,quantity,userId);return balance(userId);});},
+  grant(userId,quantity,reference){if(live)throw Error("Live credits require payment");if(!Number.isSafeInteger(quantity)||quantity<1||quantity>10000||typeof reference!=='string'||!reference.trim()||reference.length>160)throw Error('A positive grant and unique reference are required');return transaction(()=>{balance(userId);const previous=db.prepare("SELECT quantity FROM credit_ledger WHERE user_id=? AND kind='grant' AND reference=?").get(userId,reference);if(previous){if(previous.quantity!==quantity)throw Error('Grant reference already has a different quantity');return balance(userId);}credit(userId,'grant',quantity,reference);db.prepare('UPDATE accounts SET available=available+?,granted=granted+? WHERE id=?').run(quantity,quantity,userId);return balance(userId);});},
   begin(userId,requestKey,body,quantity){
    if(typeof requestKey!=='string'||!/^[a-zA-Z0-9_-]{16,120}$/.test(requestKey))fail(400,'IDEMPOTENCY_REQUIRED','生成の受付IDを確認してください。');
    return transaction(()=>{const digest=hash(JSON.stringify(body)),existing=db.prepare('SELECT * FROM generation_jobs WHERE user_id=? AND request_key=?').get(userId,requestKey);
     if(existing){if(existing.body_hash!==digest||existing.quantity!==quantity)fail(409,'IDEMPOTENCY_CONFLICT','同じ受付IDで入力や生成枚数を変更できません。');return {replay:true,job:existing};}
     if(db.prepare("SELECT id FROM generation_jobs WHERE user_id=? AND status IN('running','unknown')").get(userId))fail(409,'GENERATION_PENDING','処理中、または結果を確認中の生成があります。制作履歴を確認してください。');
     if(balance(userId).available<quantity)fail(402,'CREDITS_REQUIRED',`${quantity}枚分の生成枠が必要です。アカウントで残り枚数を確認してください。`);
-    const id=randomUUID(),createdAt=clock();db.prepare('UPDATE accounts SET available=available-?,held=held+? WHERE id=?').run(quantity,quantity,userId);credit(userId,'reserve',quantity,id);
+    const id=randomUUID(),createdAt=clock();if(!live)db.prepare('UPDATE accounts SET available=available-?,held=held+? WHERE id=?').run(quantity,quantity,userId);credit(userId,'reserve',quantity,id);
     db.prepare("INSERT INTO generation_jobs(id,user_id,request_key,body_hash,quantity,status,created_at) VALUES(?,?,?,?,?,'running',?)").run(id,userId,requestKey,digest,quantity,createdAt);
+    if(live)billing.usage.reserve(userId,id,quantity,createdAt);
     return {replay:false,job:{id,user_id:userId,quantity,status:'running',created_at:createdAt}};
    });
   },
@@ -113,7 +117,7 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
    return transaction(()=>{const saved=db.prepare('SELECT * FROM generation_jobs WHERE id=? AND user_id=?').get(job.id,job.user_id);if(saved?.status!=='running')fail(409,'GENERATION_STATE','生成の確定状態を確認してください。');
     for(const image of images)db.prepare('INSERT INTO productions VALUES(?,?,?,?,?,?,?,?,?)').run(image.id,job.user_id,job.id,image.index,title,clock(),JSON.stringify(image.result),image.bytes,image.sha256);
     if(images.length)rebalance(job.user_id);
-    const used=images.length,returned=job.quantity-used;db.prepare('UPDATE accounts SET held=held-?,used=used+?,available=available+? WHERE id=?').run(job.quantity,used,returned,job.user_id);
+    const used=images.length,returned=job.quantity-used;if(live)billing.usage.settle(job.id,used);else db.prepare('UPDATE accounts SET held=held-?,used=used+?,available=available+? WHERE id=?').run(job.quantity,used,returned,job.user_id);
     if(used)credit(job.user_id,'consume',used,job.id);if(returned)credit(job.user_id,'refund',returned,job.id);
     const settlement={jobId:job.id,credits:balance(job.user_id)};value.accountGeneration=settlement;
     db.prepare("UPDATE generation_jobs SET status='complete',finished_at=?,response_json=? WHERE id=?").run(clock(),JSON.stringify(value),job.id);
@@ -122,11 +126,16 @@ export function createAccountStore({filename,clock=()=>Date.now()}={}){
   },
   fail(job,error){return transaction(()=>{const saved=db.prepare('SELECT status FROM generation_jobs WHERE id=? AND user_id=?').get(job.id,job.user_id);if(saved?.status!=='running')return;
    const safe=error instanceof ApiError?{status:error.status,code:error.code,message:error.message}:{status:500,code:'GENERATION_FAILED',message:'生成または保存を完了できませんでした。制作履歴を確認してください。'};
-   db.prepare('UPDATE accounts SET held=held-?,available=available+? WHERE id=?').run(job.quantity,job.quantity,job.user_id);credit(job.user_id,'refund',job.quantity,job.id);
+   if(live)billing.usage.settle(job.id,0);else db.prepare('UPDATE accounts SET held=held-?,available=available+? WHERE id=?').run(job.quantity,job.quantity,job.user_id);credit(job.user_id,'refund',job.quantity,job.id);
    db.prepare("UPDATE generation_jobs SET status='failed',finished_at=?,error_json=? WHERE id=?").run(clock(),JSON.stringify(safe),job.id);
   });},
-  recoverStale(){db.prepare("UPDATE generation_jobs SET status='unknown' WHERE status='running' AND created_at<?").run(clock()-10*60*1000);},
-  refundUnknown(jobId){return transaction(()=>{const job=db.prepare("SELECT * FROM generation_jobs WHERE id=? AND status='unknown'").get(jobId);if(!job)throw Error('An unknown job is required');db.prepare('UPDATE accounts SET held=held-?,available=available+? WHERE id=?').run(job.quantity,job.quantity,job.user_id);credit(job.user_id,'refund',job.quantity,job.id);db.prepare("UPDATE generation_jobs SET status='failed',finished_at=?,error_json=? WHERE id=?").run(clock(),JSON.stringify({status:409,code:'GENERATION_RECONCILED',message:'結果の照合後に生成枠を戻しました。この受付は再実行していません。'}),job.id);return balance(job.user_id);});},
+  recoverStale(){
+   db.prepare("UPDATE generation_jobs SET status='unknown' WHERE status='running' AND created_at<?").run(clock()-10*60*1000);
+   // A single live worker owns this disk. Past the provider deadline, a job
+   // without a committed PNG must release its original period's reservation.
+   if(live)for(const row of db.prepare("SELECT DISTINCT j.id FROM generation_jobs j JOIN billing_live_usage u ON j.id=u.job_id WHERE j.status='unknown' AND u.used IS NULL").all())this.refundUnknown(row.id);
+  },
+  refundUnknown(jobId){return transaction(()=>{const job=db.prepare("SELECT * FROM generation_jobs WHERE id=? AND status='unknown'").get(jobId);if(!job)throw Error('An unknown job is required');if(live)billing.usage.settle(job.id,0);else db.prepare('UPDATE accounts SET held=held-?,available=available+? WHERE id=?').run(job.quantity,job.quantity,job.user_id);credit(job.user_id,'refund',job.quantity,job.id);db.prepare("UPDATE generation_jobs SET status='failed',finished_at=?,error_json=? WHERE id=?").run(clock(),JSON.stringify({status:409,code:'GENERATION_RECONCILED',message:'結果の照合後に生成枠を戻しました。この受付は再実行していません。'}),job.id);return balance(job.user_id);});},
   history(userId){
    const now=clock(),{storage}=billing.summary(userId,now);
    const jobs=db.prepare('SELECT id,quantity,status,created_at FROM generation_jobs WHERE user_id=? ORDER BY created_at DESC LIMIT 20')

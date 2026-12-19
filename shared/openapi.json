@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Thumbnail AI MVP",
-    "version": "0.3.19",
+    "version": "0.3.20",
     "description": "Local SVG layout heuristics, opt-in paid complete PNG generation, and local PNG diagnostics. Complete PNG diagnostics are not a quality or CTR score. Optional account mode provides cookie sessions, owner-scoped production images, persistent credits and idempotent generation. Local development mode preserves previous APIs. Test-only Stripe Checkout uses an isolated test wallet; live payments and real credit purchase are not enabled."
   },
   "servers": [
@@ -2280,7 +2280,7 @@
     "/api/v1/account/billing/status": {
       "get": {
         "operationId": "billingTestStatus",
-        "description": "Test-only catalog and the authenticated owner test wallet. Configuration availability never exposes keys. Live payments are disabled. Test credits cannot pay for real image generation.",
+        "description": "Authenticated plan catalog. In live mode the account balance is spendable. Test funds are isolated.",
         "security": [
           {
             "AccountSession": []
@@ -2292,7 +2292,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingTestStatus"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingTestStatus"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingLiveStatus"
+                    }
+                  ]
                 }
               }
             }
@@ -2373,7 +2380,7 @@
     "/api/v1/account/billing/orders": {
       "get": {
         "operationId": "billingTestHistory",
-        "description": "At most 30 owner orders. Checkout URLs and creating-order retry keys are owner-only. Test amounts are not formal prices.",
+        "description": "Up to 30 orders belonging to the current owner in the current payment mode.",
         "security": [
           {
             "AccountSession": []
@@ -2385,7 +2392,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingTestHistory"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingTestHistory"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingLiveHistory"
+                    }
+                  ]
                 }
               }
             }
@@ -2466,7 +2480,7 @@
     "/api/v1/account/billing/checkout": {
       "post": {
         "operationId": "billingTestCheckout",
-        "description": "USD test checkout. The server fixes price and allowance. Storage lasts one month independently of generation purchases and adds no generation credits. The trial is limited to the first USD generation purchase. Existing JPY receipts can only be resumed. Reuse the same key and offer after an interrupted checkout. No live payments.",
+        "description": "Prepaid checkout. Live mode requires explicit purchase consent, current catalog version and exact server price. Legacy yen orders may only resume in test mode.",
         "security": [
           {
             "AccountSession": []
@@ -2514,7 +2528,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingTestOrder"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingTestOrder"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingLiveOrder"
+                    }
+                  ]
                 }
               }
             }
@@ -2595,7 +2616,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BillingTestPurchase"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BillingTestPurchase"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BillingLivePurchase"
+                  }
+                ]
               }
             }
           }
@@ -2605,7 +2633,7 @@
     "/api/v1/account/billing/orders/{id}/confirm": {
       "post": {
         "operationId": "billingTestConfirm",
-        "description": "Retrieve Stripe Session, line item, expanded PaymentIntent and Charge; verify owner, mode, metadata, exact amount, quantity and paid state. Atomically grant once to the separate test wallet. Return URL parameters alone never grant. Refunded/disputed payments enter review and cannot regrant.",
+        "description": "Reconcile the owner, order, currency, total, mode and current Stripe payment status exactly once.",
         "security": [
           {
             "AccountSession": []
@@ -2653,7 +2681,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingTestConfirmation"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingTestConfirmation"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingLiveConfirmation"
+                    }
+                  ]
                 }
               }
             }
@@ -2734,7 +2769,7 @@
     "/api/v1/billing/stripe/webhook": {
       "post": {
         "operationId": "billingStripeTestWebhook",
-        "description": "Raw JSON body, maximum 256 KiB. Official Stripe timestamp/signature verification, test-mode events only, no session cookie required. Retrieve current Stripe state; verify amount/owner and atomically deduplicate event and grant/revoke. Supports checkout.session.completed/async_payment_succeeded/async_payment_failed/expired, charge.refunded and charge.dispute.created. Unknown events/orders are acknowledged without grants. No raw events or card data stored.",
+        "description": "Signed raw Stripe events for this deployment mode only. Maximum 256 KiB. Refunds and disputes freeze remaining usage for that purchase.",
         "parameters": [
           {
             "name": "Stripe-Signature",
@@ -2841,7 +2876,7 @@
     "/api/v1/account/billing/orders/{id}/cancel": {
       "post": {
         "operationId": "billingTestCancel",
-        "description": "Expire an unpaid open Stripe test session owned by the authenticated user and reconcile its verified status. A payment that completed first is retained.",
+        "description": "Cancel an unpaid Checkout Session for the authenticated user and verify its latest payment status.",
         "security": [
           {
             "AccountSession": []
@@ -2889,7 +2924,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingTestConfirmation"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingTestConfirmation"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingLiveConfirmation"
+                    }
+                  ]
                 }
               }
             }
@@ -6121,6 +6163,518 @@
               "endsAt": {
                 "type": "string",
                 "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "BillingLiveStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "mode",
+          "livePaymentsEnabled",
+          "packs",
+          "note",
+          "configured",
+          "webhookConfigured",
+          "credits",
+          "trialEligible",
+          "activePlan",
+          "storage",
+          "storageAddOn"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "const": "prepaid-live-2026-12-18"
+          },
+          "mode": {
+            "const": "live"
+          },
+          "livePaymentsEnabled": {
+            "type": "boolean"
+          },
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingLivePack"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "note": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "webhookConfigured": {
+            "type": "boolean"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/AccountCredits"
+          },
+          "trialEligible": {
+            "type": "boolean",
+            "description": "Eligibility for the first USD generation purchase. Buying storage alone does not use the trial."
+          },
+          "activePlan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "description": "A prepaid term starts on first payment confirmation. Japan time, clamped to the last day of short months. Monthly credits do not roll over.",
+            "required": [
+              "packId",
+              "month",
+              "months",
+              "endsAt",
+              "nextResetAt"
+            ],
+            "properties": {
+              "packId": {
+                "enum": [
+                  "month-100",
+                  "half-100"
+                ]
+              },
+              "month": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6
+              },
+              "months": {
+                "enum": [
+                  1,
+                  6
+                ]
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "nextResetAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "storage": {
+            "$ref": "#/components/schemas/ProductionStorage"
+          },
+          "storageAddOn": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "amount",
+              "currency",
+              "months",
+              "limit",
+              "credits",
+              "testOnly",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "const": "storage-50"
+              },
+              "label": {
+                "const": "制作履歴を50枚に拡張"
+              },
+              "amount": {
+                "const": 149
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "months": {
+                "const": 1
+              },
+              "limit": {
+                "const": 50
+              },
+              "credits": {
+                "const": 0
+              },
+              "testOnly": {
+                "const": false
+              },
+              "name": {
+                "const": "サムネ工房 制作履歴を合計50枚まで保存・1か月（生成枠なし）"
+              }
+            }
+          }
+        }
+      },
+      "BillingLiveHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orders",
+          "credits"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/BillingLiveOrder"
+            }
+          },
+          "credits": {
+            "$ref": "#/components/schemas/AccountCredits"
+          }
+        }
+      },
+      "BillingLiveOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "packId",
+          "credits",
+          "amount",
+          "currency",
+          "mode",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "checkoutUrl",
+          "retryKey"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packId": {
+            "enum": [
+              "trial-15",
+              "month-100",
+              "half-100",
+              "storage-50"
+            ]
+          },
+          "credits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Minor currency units (US cents or legacy yen)."
+          },
+          "currency": {
+            "const": "usd"
+          },
+          "mode": {
+            "const": "live"
+          },
+          "status": {
+            "enum": [
+              "creating",
+              "open",
+              "pending",
+              "paid",
+              "expired",
+              "review"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checkoutUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^https://checkout\\.stripe\\.com/"
+          },
+          "retryKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[-a-zA-Z0-9_]{16,120}$"
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "packId": {
+                "const": "trial-15"
+              },
+              "credits": {
+                "const": 15
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 199
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "month-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 1299
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "half-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 7699
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "storage-50"
+              },
+              "credits": {
+                "const": 0
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 149
+              }
+            }
+          }
+        ]
+      },
+      "BillingLivePurchase": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "packId",
+          "purchaseConsent",
+          "version",
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "packId": {
+            "enum": [
+              "trial-15",
+              "month-100",
+              "half-100",
+              "storage-50"
+            ]
+          },
+          "purchaseConsent": {
+            "const": true
+          },
+          "version": {
+            "const": "prepaid-live-2026-12-18"
+          },
+          "amount": {
+            "type": "integer"
+          },
+          "currency": {
+            "const": "usd"
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "packId": {
+                "const": "trial-15"
+              },
+              "amount": {
+                "const": 199
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "month-100"
+              },
+              "amount": {
+                "const": 1299
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "half-100"
+              },
+              "amount": {
+                "const": 7699
+              }
+            }
+          },
+          {
+            "properties": {
+              "packId": {
+                "const": "storage-50"
+              },
+              "amount": {
+                "const": 149
+              }
+            }
+          }
+        ]
+      },
+      "BillingLiveConfirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order",
+          "credits"
+        ],
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/BillingLiveOrder"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/AccountCredits"
+          }
+        }
+      },
+      "BillingLivePack": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "credits",
+          "amount",
+          "currency",
+          "name",
+          "testOnly",
+          "label",
+          "months"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "trial-15",
+              "month-100",
+              "half-100"
+            ]
+          },
+          "credits": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Minor currency units (US cents or legacy yen)."
+          },
+          "currency": {
+            "const": "usd"
+          },
+          "name": {
+            "type": "string"
+          },
+          "testOnly": {
+            "const": false
+          },
+          "label": {
+            "type": "string"
+          },
+          "months": {
+            "enum": [
+              0,
+              1,
+              6
+            ]
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "id": {
+                "const": "trial-15"
+              },
+              "credits": {
+                "const": 15
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 199
+              },
+              "months": {
+                "const": 0
+              }
+            }
+          },
+          {
+            "properties": {
+              "id": {
+                "const": "month-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 1299
+              },
+              "months": {
+                "const": 1
+              }
+            }
+          },
+          {
+            "properties": {
+              "id": {
+                "const": "half-100"
+              },
+              "credits": {
+                "const": 100
+              },
+              "currency": {
+                "const": "usd"
+              },
+              "amount": {
+                "const": 7699
+              },
+              "months": {
+                "const": 6
               }
             }
           }

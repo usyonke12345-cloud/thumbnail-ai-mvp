@@ -105,3 +105,25 @@ test('the account shows the current month and dates in Japan, disabling unavaila
  await app.click();
  assert.deepEqual(JSON.parse(app.requests.find(r=>r.path.endsWith('/checkout')).options.body),{packId:'storage-50',testConsent:true});
 });
+
+test('live consent binds the displayed price and mode, then refreshes the usable balance',async()=>{
+ const {liveCatalog}=await import('../backend/billing/catalog.mjs');
+ const config={...liveCatalog({activePlan:null,trialEligible:true}),configured:true,webhookConfigured:true};
+ const app=page(),balance={textContent:''},get=app.document.getElementById;
+ app.document.getElementById=id=>id==='credits-available'?balance:get(id);
+ let payload,paid=false;
+ const client={json:async(path,opts)=>{
+  if(path.endsWith('/status'))return config;
+  if(path.endsWith('/orders'))return {orders:[],credits:{available:paid?15:0,used:0,held:0,granted:paid?15:0}};
+  payload=JSON.parse(opts.body);paid=true;return {status:'paid'};
+ }};
+ await mountBillingAccount({session:{enabled:true,user:{id:'owner'}},client,document:app.document,location:{href:'https://example.test/account'},storage:{}});
+ const buy=app.find('Stripeの購入確認へ進む');
+ assert.equal(buy.disabled,true);
+ assert.doesNotMatch(app.texts(),/テスト決済|確認用の残高/);
+ assert.match(app.texts(),/1\.99 USD/);
+ app.checkbox().checked=true;app.checkbox().handlers.change();
+ await buy.handlers.click();
+ assert.deepEqual(payload,{packId:'trial-15',purchaseConsent:true,amount:199,currency:'usd',version:config.version});
+ assert.equal(balance.textContent,'15枚');
+});

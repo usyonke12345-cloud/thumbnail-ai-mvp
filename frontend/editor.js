@@ -111,7 +111,7 @@ async function checkAIStatus(){
   const count=Number(countControl?.value??1);control.disabled=!s||!s.keyConfigured||!s.enabled||s.busy||s.calls+count>s.maxCalls;
   control.textContent=s&&s.calls>=s.maxCalls?'生成回数の上限です':`${count===3?'3案を生成':'1枚を生成'}（有料${count===3?'・3枚分':''}${s?`・残り${Math.max(0,s.maxCalls-s.calls)}回`:''}）`;
   aiStatus.textContent=!s?'サーバーを更新・再起動する必要があります。':!s.keyConfigured?'APIキーがサーバーで読み込まれていません。':!s.enabled?'サーバーの有料生成が無効です。':s.calls>=s.maxCalls?`生成回数の上限です（${s.calls}/${s.maxCalls}回）。費用と上限設定を確認してください。`:s.busy?'現在、別の画像を生成しています。':s.calls+count>s.maxCalls?'3案には生成枠が3枚分必要です。1案を選ぶか、生成枠を確認してください。':'API接続の設定は準備済みです。写真を選び、送信と課金の確認にチェックして生成してください。';
- if(s?.accountCredits){control.textContent=s.maxCalls===0?'生成枠は0枚です':control.textContent.replace(/回(?=）$)/,'枚');if(s.maxCalls===0)aiStatus.textContent='使える生成枠は0枚です。アカウントで残り枚数を確認してください。購入機能は準備中です。';}
+ if(s?.accountCredits){control.textContent=s.maxCalls===0?'生成枠は0枚です':control.textContent.replace(/回(?=）$)/,'枚');if(s.maxCalls===0)aiStatus.textContent='使える生成枠は0枚です。アカウントの料金プランをご確認ください。';}
  }catch{aiStatus.textContent='サーバーに接続できません。起動状態を確認してください。';}
 }
 checkAIStatus();
@@ -337,7 +337,7 @@ async function startThreeVariants(control){
  multiPhotos.setLocked(true);
  let dispatched=false;
  try{
-  const healthResponse=await fetch('/api/v1/health');
+  const healthResponse=await editorRequest('/api/v1/health');
   if(!healthResponse.ok)throw new Error('生成枠を確認できませんでした。');
   const health=(await healthResponse.json()).completeGeneration;
   if(!health?.enabled||!health.keyConfigured||health.busy)throw new Error('生成の設定または処理中の状態を確認してください。');

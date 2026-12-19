@@ -1,5 +1,7 @@
 # v1 API / 生成と評価の境界
 
+2026-12-18　OpenAPI 0.3.20。[本番の例](fixtures/billing-live.json)と[テストの例](fixtures/billing-test.json)。決済のURLは同じでモードはサーバーが決定する。本番購入は purchaseConsent、packId、version、amount（米セント）、currency を指定し、価格と版を再照合する。testConsent は本番では無効。本人の実残高は credits で返す。使用済み・予約中・残りの合計が granted で、期限切れや返金で使えなくなった未使用分は含まない。テスト用は従来の testCredits を維持する。本番決済と生成の連動、失敗時の扱い、必要な設定は[運用手順](LIVE-SALES.md)を参照。
+
 2026-12-18　OpenAPI 0.3.19。認証済みの `GET /api/v1/account/productions` は作り直せる `images`、期限付きの `downloads` と保存枠 `storage` を返す。期限は `downloadUntil` の直前まで。PNG取得は同じ本人確認付きURLで、期限後は404。決済statusにも `storage` と `storageAddOn` を追加。`storage-50` は149米セント、生成枠0枚。決済と同じトランザクションで保存期限を更新する。新しいSQLiteの `production_downloads` テーブルは既存の完成PNGに紐付く。API・サーバー・DBの自動移行・期限削除は相互レビュー対象。生成・採点契約と依存パッケージは変更なし。[テスト用応答](fixtures/billing-test.json)・[期限の仕様](BILLING.md#保存オプション)
 
 2026-12-16　OpenAPI 0.3.18。テスト決済の `GET /api/v1/account/billing/status` が米ドル建て3プランと `trialEligible`、`activePlan` を返す。購入時は `packId` で選択し、金額・通貨・月ごとの枚数はサーバーで確定する。注文の `credits` は期間プランでは1か月分、`amount` は全期間のセント数。旧 `test-10` は元の受付IDでの再開に限る。本人の未払い受付は `POST /api/v1/account/billing/orders/{id}/cancel` で照合・終了できる。残高の `expired` は失効分があれば返す。旧クライアントは更新が必要。決済以外の契約・DB構造・依存関係は同じ。サーバーと共有契約は相互レビュー対象。[テスト条件](BILLING.md)・[応答例](fixtures/billing-test.json)

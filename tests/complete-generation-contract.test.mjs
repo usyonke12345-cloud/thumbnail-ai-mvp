@@ -151,3 +151,12 @@ test('four-photo fixture, case1.2 and five-asset diagnostics agree with OpenAPI 
  const entry=await createEntry(f.input,response),bundle=comparisonBundle({groups:[entry.group],images:[entry.image],reviews:[]},entry.group.id),request=await diagnosticRequest(bundle),diagnostic=analyzePngAssets(request);assert.equal(matches(request,{$ref:'#/components/schemas/CompleteDiagnosticRequest'}),true);assert.equal(matches(diagnostic,{$ref:'#/components/schemas/CompleteDiagnosticResponse'}),true);
  assert.equal(matches({...request,assetVersion:'image-assets-1.1.0'},{$ref:'#/components/schemas/CompleteDiagnosticRequest'}),false);assert.equal(matches({...diagnostic,analysisVersion:'complete-png-diagnostics-0.1.2'},{$ref:'#/components/schemas/CompleteDiagnosticResponse'}),false);
 });
+
+test('production billing contracts distinguish a purchase from test consent',async()=>{
+ const example=JSON.parse(await readFile(new URL('../docs/fixtures/billing-live.json',import.meta.url),'utf8'));
+ for(const [key,name] of [['status','Status'],['purchase','Purchase'],['history','History'],['confirmation','Confirmation']]){
+  assert.ok(matches(example[key],spec.components.schemas['BillingLive'+name]),name);
+  assert.ok(!matches(example[key],spec.components.schemas['BillingTest'+name]),name);
+ }
+ assert.ok(!matches({...example.purchase,amount:1},spec.components.schemas.BillingLivePurchase));
+});

@@ -36,7 +36,7 @@ export function createCreationHistory({root,document=globalThis.document,storage
   if(!storage.remote||!state.storage)return;
   const {limit,endsAt}=state.storage;
   capacity.hidden=false;
-  const plans=el('a',endsAt?'保存期限を確認':'50枚に拡張（テスト）');
+  const plans=el('a',endsAt?'保存期限を確認':document.documentElement?.dataset?.checkout==='live'?'50枚に拡張':'50枚に拡張（テスト）');
   plans.href='/account#billing-test-panel';
   const end=endsAt?'　'+japanTime.format(new Date(endsAt))+'（日本時間）に7枚に戻ります。':'';
   capacity.replaceChildren(el('strong','保存中 '+state.images.length+' / '+limit+'枚'),plans,

@@ -44,7 +44,7 @@ export function createAccountService({origin,store=createAccountStore({filename:
    return {ok:true};
   },
   async generation(req,body,count,run){const user=requireUser(req,true);store.recoverStale();const started=store.begin(user.id,req.headers['idempotency-key'],body,count);if(started.replay)return store.replay(started.job);
-   try{const response=await run();const accountGeneration=store.complete(started.job,body.title,response);return {...response,accountGeneration};}catch(failure){store.fail(started.job,failure);throw failure;}
+   try{const response=await run(user.id);const accountGeneration=store.complete(started.job,body.title,response);return {...response,accountGeneration};}catch(failure){store.fail(started.job,failure);throw failure;}
   }
  };
 }

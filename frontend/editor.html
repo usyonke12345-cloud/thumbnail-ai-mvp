@@ -60,14 +60,14 @@
 <div id="editor-active-settings" aria-live="polite" hidden></div>
 <details class="editor-disclosure send-details"><summary>送信内容・料金について</summary>
 <p>メインと追加で選んだ写真すべて・タイトル・任意の動画内容・仕上がりのイメージ・見出しの指定・有効な過去の評価メモ・選ばれた参考の観察記録と送信許可済み参考画像を、サムネ工房のAPIを通じて外部の画像生成サービスへ送信し、選んだ枚数を有料で生成します。</p>
-<p id="ai-count-description">自動設定の3案は、自然な写真・余白のある上品な誌面・見どころが伝わる明快なデザインを依頼します。写真の寄り方や組み合わせ、字体、文字の色・図形を変え、共通のイメージと加工範囲を守ります。手動の字体・構図は優先します。生成に失敗した案も料金が発生する場合があります。</p>
+<p id="ai-count-description">自動設定の3案は、自然な写真・余白のある上品な誌面・見どころが伝わる明快なデザインを依頼します。写真の寄り方や組み合わせ、字体、文字の色・図形を変え、共通のイメージと加工範囲を守ります。手動の字体・構図は優先します。<!--live:caution-->生成に失敗した案も料金が発生する場合があります。<!--/live--></p>
 <p>写真・入力内容・完成画像の下書きを、このブラウザーに自動保存します。利用できる写真を選んでください。共有PCでは保存済み素材に注意してください。</p>
 <p>人物は元写真に写っている人だけを使うよう指示します。AI編集で文字・顔・背景が変わる場合があるため、完成画像をご確認ください。</p>
 <p><a href="/privacy">写真・制作履歴の取り扱い</a> · <a href="/help#create">作成のヘルプ</a></p>
 </details>
 <label class="consent-line"><input id="ai-consent" type="checkbox"><span>写真・入力内容などがサムネ工房のAPIを通じて外部の画像生成サービスに送信され、有料で生成されることに同意します。</span></label>
 <div class="generation-actions"><button id="ai-complete" type="button" disabled>1枚を生成（有料）</button></div>
-<p class="generation-caution">失敗や期限超過でもAPI料金が発生する場合があります。</p>
+<p class="generation-caution"><!--live:caution-->失敗や期限超過でもAPI料金が発生する場合があります。<!--/live--></p>
 </section>
 </div>
 <section class="editor-output editor-card" aria-labelledby="result-title"><div class="result-heading"><h2 id="result-title">プレビュー</h2><span>16:9 · PNG</span><button id="compact-preview" type="button" aria-pressed="false" hidden>小さく表示</button></div>

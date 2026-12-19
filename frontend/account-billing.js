@@ -33,7 +33,7 @@ export async function mountBillingAccount({
     return node;
   }
   const heading = el('h2','料金プラン');
-  const notice = el('p','テスト決済です。実際の請求はありません。確認用の残高は本番の画像生成には使えません。');
+  const notice = el('p','決済の設定を確認しています。');
   const wallet = el('p');
   const term = el('p');
   const storageInfo = el('p');
@@ -42,7 +42,7 @@ export async function mountBillingAccount({
   const consent = el('input');
   const consentLabel = el('label');
   const consentText = el('span');
-  const buy = el('button','テスト決済を始める');
+  const buy = el('button','決済の準備中');
   const status = el('p');
   const refresh = el('button','購入履歴を更新');
   const list = el('div');
@@ -62,10 +62,11 @@ export async function mountBillingAccount({
 
   let config, orders = [], selected, busy = false;
   const attempts = new Map();
-  const userKey = 'samune-test-checkout:' + session.user.id;
+  const live = () => config?.mode === 'live';
+  const userKey = () => (live()?'samune-live-checkout:':'samune-test-checkout:') + session.user.id;
   try { storage ??= globalThis.sessionStorage; } catch {}
   function checkoutKey(packId, retryKey) {
-    const key = userKey + ':' + packId;
+    const key = userKey() + ':' + packId;
     let value = retryKey || attempts.get(key);
     try { value ||= storage?.getItem(key); } catch {}
     if (!/^[-a-zA-Z0-9_]{16,120}$/.test(value ?? '')) value = crypto.randomUUID();
@@ -74,8 +75,8 @@ export async function mountBillingAccount({
     return value;
   }
   function forget(packId) {
-    attempts.delete(userKey + ':' + packId);
-    try { storage?.removeItem(userKey + ':' + packId); } catch {}
+    attempts.delete(userKey() + ':' + packId);
+    try { storage?.removeItem(userKey() + ':' + packId); } catch {}
   }
   const pending = () => orders.find(order => ['creating','open','pending'].includes(order.status));
   const planById = id => id === config.storageAddOn.id ? config.storageAddOn : config.packs.find(pack => pack.id === id);
@@ -88,7 +89,7 @@ export async function mountBillingAccount({
     const enabled = config?.configured && !busy && consent.checked;
     const eligible = current ? current.retryKey || current.checkoutUrl : selected && available(planById(selected));
     buy.disabled = !enabled || !eligible;
-    buy.textContent = current ? 'テスト決済を続ける' : 'テスト決済を始める';
+    buy.textContent = live() ? (current ? 'Stripeで支払いを続ける' : 'Stripeの購入確認へ進む') : current ? 'テスト決済を続ける' : 'テスト決済を始める';
     refresh.disabled = busy;
     consent.disabled = busy || !config?.configured || !eligible;
     choices.disabled = busy || !!current;
@@ -96,7 +97,7 @@ export async function mountBillingAccount({
     if (config && eligible) {
       const offer = planById(current?.packId ?? selected);
       const name = offer?.label ?? current.credits + '枚分';
-      consentText.textContent = name + '（' + price(current ?? offer) + '）のテスト決済を行います。';
+      consentText.textContent = name + '（' + price(current ?? offer) + (live() ? ' USD）を一括購入します。支払総額と返金条件を確認しました。' : '）のテスト決済を行います。');
       if (!current) terms.textContent = offer.id === config.storageAddOn.id
         ? '保存枠のみを1か月分、米ドルで前払いします。自動更新はありません。'
         : '米ドル建ての一括払いです。自動更新・翌月への繰り越しはありません。お試し15枚に有効期限はありません。';
@@ -155,7 +156,7 @@ export async function mountBillingAccount({
     }
     if (current) {
       const name = planById(current.packId)?.label ?? current.credits + '枚分';
-      terms.textContent = '受付中の注文　' + name + '・' + price(current) + '（テスト）';
+      terms.textContent = '受付中の注文　' + name + '・' + price(current) + (live()?' USD':'（テスト）');
     } else {
       terms.textContent = 'プランは自動更新されません。';
     }
@@ -165,7 +166,7 @@ export async function mountBillingAccount({
     for (const order of orders) {
       const card = el('article');
       const name = planById(order.packId)?.label ?? order.credits + '枚分';
-      card.append(el('h3',name + '・' + price(order) + '（テスト）'),el('p',labels[order.status] ?? '確認中'));
+      card.append(el('h3',name + '・' + price(order) + (live()?' USD':'（テスト）')),el('p',live()&&order.status==='paid'?'支払い済み':labels[order.status] ?? '確認中'));
       if (order.createdAt) card.append(el('small',date.format(new Date(order.createdAt)) + ' 受付（日本時間）'));
       if (['open','pending'].includes(order.status)) {
         for (const [action,label] of [['confirm','支払い状況を確認'],['cancel','未払いの注文を取り消す']]) {
@@ -182,10 +183,25 @@ export async function mountBillingAccount({
   }
   async function load() {
     const [next, data] = await Promise.all([client.json(prefix + '/status'),client.json(prefix + '/orders')]);
+    if (config && config.mode !== next.mode) { consent.checked=false; throw Error('決済環境が変わりました。画面を再読み込みしてください。'); }
     config = next;
     orders = data.orders;
-    wallet.textContent = '確認用の残高：' + data.testCredits.available + '枚';
-    if (!config.configured) status.textContent = 'テスト決済の接続は準備中です。';
+    if(live()){
+      const details=el('a','特定商取引法に基づく表記');
+      details.href='/commerce';
+      details.target='_blank';
+      details.rel='noopener';
+      notice.replaceChildren(el('strong','実際にお支払いが発生します。'),el('span',' カード決済の確認後すぐに利用できます。自動更新はありません。提供開始後の自己都合による返金は承りません。二重課金・未提供は確認後返金します。法令上の権利が優先されます。 '),details);
+      for(const key of ['available','held','used']){
+        const field=document.getElementById('credits-'+key);
+        if(field)field.textContent=data.credits[key]+'枚';
+      }
+      wallet.textContent='使える生成枠は'+data.credits.available+'枚です。';
+    }else{
+      notice.textContent='テスト決済です。実際の請求はありません。確認用の残高は本番の画像生成には使えません。';
+      wallet.textContent = '確認用の残高：' + data.testCredits.available + '枚';
+    }
+    if (!config.configured) status.textContent = '決済の接続は準備中です。';
     renderPlans();
     setActions();
   }
@@ -211,7 +227,7 @@ export async function mountBillingAccount({
     }
     await load();
     if (order.status === 'paid') {
-      status.textContent = order.packId === config.storageAddOn.id
+      status.textContent = live() ? (order.packId===config.storageAddOn.id?'お支払いを確認しました。制作履歴を50枚に拡張しました。':'お支払いを確認しました。生成枠に反映しました。') : order.packId === config.storageAddOn.id
         ? '保存オプションのテスト決済を確認しました。現在の保存枚数と期限は上の制作履歴欄で確認できます。生成枠は変わりません。'
         : '支払いを確認しました。確認用の残高に反映済みです。本番の生成枠は変わりません。';
     } else if (order.status === 'expired') {
@@ -228,7 +244,7 @@ export async function mountBillingAccount({
       const order = await client.json(prefix + '/checkout',{
         method:'POST',
         headers:{'Content-Type':'application/json','Idempotency-Key':key},
-        body:JSON.stringify({packId,testConsent:true})
+        body:JSON.stringify(live()?{packId,purchaseConsent:true,version:config.version,amount:planById(packId).amount,currency:planById(packId).currency}:{packId,testConsent:true})
       });
       if (order.checkoutUrl) {
         const url = target(order.checkoutUrl);

@@ -26,6 +26,11 @@ export function openClosureJournal(filename, {readOnly = false} = {}) {
 }
 
 export function eraseAccountRows(db,id) {
+ if(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='billing_live_orders'").get()){
+  db.prepare('DELETE FROM billing_live_events WHERE order_id IN (SELECT id FROM billing_live_orders WHERE user_id=?)').run(id);
+  for(const table of ['billing_live_credit_ledger','billing_live_wallets','billing_live_orders'])
+   db.prepare('DELETE FROM '+table+' WHERE user_id=?').run(id);
+ }
  db.prepare('DELETE FROM billing_test_events WHERE order_id IN (SELECT id FROM billing_test_orders WHERE user_id=?)').run(id);
  for(const table of ['billing_test_credit_ledger','billing_test_wallets','billing_test_orders','google_login_flows','account_identities','sessions','productions','generation_jobs','credit_ledger']){
   db.prepare('DELETE FROM '+table+' WHERE user_id=?').run(id);

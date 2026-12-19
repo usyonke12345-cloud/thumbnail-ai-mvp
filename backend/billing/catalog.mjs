@@ -52,3 +52,13 @@ export function planTerm(start, months, now) {
     nextResetAt: elapsed + 1 < months ? new Date(anniversary(start, elapsed + 1)).toISOString() : null
   };
 }
+
+export const LIVE_VERSION = 'prepaid-live-2026-12-18';
+export function livePack(pack) {
+  return {...pack,testOnly:false,name:pack.name.replace('（テスト用）','').replace('テスト用・','')};
+}
+export function liveCatalog(summary) {
+  return {...catalog(summary),version:LIVE_VERSION,mode:'live',livePaymentsEnabled:true,
+    packs:plans.map(livePack),storageAddOn:livePack(storageAddOn),
+    note:'米ドルの一括払いです。自動更新や月間枠の繰り越しはありません。'};
+}
