@@ -9,6 +9,26 @@
 5. THUMBNAIL_DEPLOY_PROFILE を live に設定し既存の start:preview コマンドで再起動する。既存の render.yaml は新規環境を preview で作るため、再同期時に設定を確認する。販売停止時は Stripe の新規受付を止め、未処理の取引を照合する。本番購入後に単純に preview に戻すと購入履歴と本番残高が表示されず、本番の決済通知も処理できない。
 6. /commerce と日英の価格、ログイン後の決済status、Googleログイン、Stripeの本番通知配信を確認する。決済はカードのみ。実購入・返金の操作には本人の了承を得る。自動テストはすべて模擬データ。署名検証にはStripe公式SDKを使う。
 
+## 受付停止の原因を確認する
+
+ログイン後の GET /api/v1/account/billing/status で livePaymentsEnabled が false の場合は、同じ時刻のサーバーログで `[Samune billing]` を探す。公開の応答形式と購入可否の判定条件は変えず、運営者のログだけに固定の理由を記録する。Stripeの応答本文、キー、アカウントID、利用者情報は記録しない。変化のない停止理由は60秒間に1回までとする。
+
+| ログの理由 | 確認する内容 |
+| --- | --- |
+| ACCOUNT_403 | APIキーのアカウント情報の読み取り権限。Stripeが connected_account_read を要求している場合は、その読み取り権限を付ける |
+| WEBHOOK_403 | APIキーの webhook_read 権限 |
+| ACCOUNT_401 / WEBHOOK_401 | Renderに登録した本番キーの有効性と、キーを作成したアカウント |
+| CHARGES_DISABLED / CARD_NOT_ACTIVE | Stripeの本番決済・カード決済の有効化状況 |
+| WEBHOOK_URL_NOT_FOUND | 本番に登録した通知先URLが、公開URLに /api/v1/billing/stripe/webhook を付けた値と一致するか |
+| WEBHOOK_DISABLED | 通知先が有効になっているか |
+| WEBHOOK_EVENTS_MISSING | 通知先に必要な決済完了・期限切れ・返金・異議申立てのイベントがあるか |
+| ACCOUNT_429 / WEBHOOK_429 | Stripeのリクエスト制限。時間を空けて確認する |
+| ACCOUNT_UNAVAILABLE / WEBHOOK_UNAVAILABLE / CHECK_UNAVAILABLE | Stripeとの通信や応答形式を運営側で確認する |
+| STORAGE_UNAVAILABLE | 永続領域が読み取れるか、空き容量が128MiB以上あるか |
+| READY | この確認時点で新規受付の条件を満たしている |
+
+同じAPIキーの権限を更新した場合は、キーを貼り直さずに決済statusを再読み込みできる。READYは実購入、署名シークレットの一致、決済通知の受信、画像APIの動作を保証しない。これらは別に確認する。
+
 ## データと確認項目
 
 - 本番の注文・台帳・通知・消費履歴は billing_live_ で分離。過去のテスト決済や運営者試験枠は本番に持ち込まない。通知と戻り画面で同じ注文が届いても付与は一度のみ。金額や購入者が異なる場合は付与しない。返金や異議申立ては対象注文を確認待ちに移し、残枠を凍結する。解消時は手動照合が必要。

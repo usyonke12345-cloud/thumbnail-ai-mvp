@@ -20,29 +20,61 @@ export function verifyCheckoutSnapshot(session,order){
   proof.review=charge.refunded===true||charge.amount_refunded>0||charge.disputed===true;proof.paid=!proof.review;
  }return proof;
 }
-export function createBillingService({accounts,checkCapacity,clock=()=>Date.now(),readConfiguration=readStripeTestConfiguration,makeStripe=config=>new Stripe(config.secretKey,{timeout:10000,maxNetworkRetries:0})}={}){
+// Use a fixed vocabulary only. Stripe exceptions, responses, URLs, account IDs and
+// secrets must never appear in these diagnostics or in the public billing status.
+function requestProblem(operation,error){
+ const code=error?.statusCode;
+ return operation+'_'+([401,403,429].includes(code)?code:'UNAVAILABLE');
+}
+async function salesProblems(stripe,origin){
+ const [account,hooks]=await Promise.allSettled([
+  stripe.accounts.retrieve(),
+  stripe.webhookEndpoints.list({limit:100})
+ ]);
+ const problems=[];
+ if(account.status==='rejected')problems.push(requestProblem('ACCOUNT',account.reason));
+ else{
+  if(account.value?.charges_enabled!==true)problems.push('CHARGES_DISABLED');
+  if(account.value?.capabilities?.card_payments!=='active')problems.push('CARD_NOT_ACTIVE');
+ }
+ if(hooks.status==='rejected')problems.push(requestProblem('WEBHOOK',hooks.reason));
+ else{
+  const matches=hooks.value.data.filter(endpoint=>endpoint.livemode===true&&
+   endpoint.url===origin+'/api/v1/billing/stripe/webhook');
+  const enabled=matches.filter(endpoint=>endpoint.status==='enabled');
+  const required=['checkout.session.completed','checkout.session.expired',...reviewEvents];
+  if(!matches.length)problems.push('WEBHOOK_URL_NOT_FOUND');
+  else if(!enabled.length)problems.push('WEBHOOK_DISABLED');
+  else if(!enabled.some(endpoint=>Array.isArray(endpoint.enabled_events)&&
+   required.every(type=>endpoint.enabled_events.includes(type)||endpoint.enabled_events.includes('*'))))
+   problems.push('WEBHOOK_EVENTS_MISSING');
+ }
+ return problems;
+}
+export function createBillingService({accounts,checkCapacity,clock=()=>Date.now(),readConfiguration=readStripeTestConfiguration,makeStripe=config=>new Stripe(config.secretKey,{timeout:10000,maxNetworkRetries:0}),reportSales=message=>console.warn(message)}={}){
  const store=accounts.store.billing,live=store.live===true,mode=live?'live':'test';let cached;
+ let lastReport='',nextReport=0;
+ function report(reason){
+  if(reason===lastReport && (reason==='READY'||clock()<nextReport))return;
+  lastReport=reason;nextReport=clock()+60_000;
+  try{reportSales('[Samune billing] '+reason);}catch{/* Diagnostics cannot change an order. */}
+ }
  async function configured(){let config;try{config=await readConfiguration();}catch{fail(503,'PAYMENT_NOT_CONFIGURED','決済の接続は準備中です。');}if(!config)fail(503,'PAYMENT_NOT_CONFIGURED','決済の接続は準備中です。');if(live&&(!/^(sk|rk)_live_/.test(config.secretKey)||!config.webhookSecret)||!live&&/^(sk|rk)_live_/.test(config.secretKey))fail(503,'PAYMENT_NOT_CONFIGURED','決済の接続を確認してください。');
  const key=createHash('sha256').update(JSON.stringify(config)).digest('hex');if(cached?.key!==key)cached={key,config,stripe:makeStripe(config)};return cached;}
  // Only new checkouts depend on availability. Never block settlement of an existing order.
  async function checkSales(connection){
   if(!live)return;
-  await checkCapacity?.();
-  if(connection.readyUntil>clock())return;
-  try{
-   const [account,endpoints]=await Promise.all([
-    connection.stripe.accounts.retrieve(),
-    connection.stripe.webhookEndpoints.list({limit:100})
-   ]);
-   const required=['checkout.session.completed','checkout.session.expired',...reviewEvents];
-   const ready=endpoints.data.some(endpoint=>endpoint.livemode===true&&endpoint.status==='enabled'&&
-    endpoint.url===accounts.origin+'/api/v1/billing/stripe/webhook'&&
-    required.every(type=>endpoint.enabled_events.includes(type)||endpoint.enabled_events.includes('*')));
-   if(!ready||account.charges_enabled!==true||account.capabilities?.card_payments!=='active')throw Error();
-   connection.readyUntil=clock()+60_000;
-  }catch{
+  try{await checkCapacity?.();}catch(error){report('STORAGE_UNAVAILABLE');throw error;}
+  if(connection.readyUntil>clock()){report('READY');return;}
+  let problems;
+  try{problems=await salesProblems(connection.stripe,accounts.origin);}
+  catch{problems=['CHECK_UNAVAILABLE'];}
+  if(problems.length){
+   report(problems.join(' '));
    fail(503,'PAYMENT_NOT_CONFIGURED','現在、お支払いの受付を休止しています。しばらくお待ちください。');
   }
+  connection.readyUntil=clock()+60_000;
+  report('READY');
  }
  const retrieve=async(stripe,sessionId)=>{try{return await stripe.checkout.sessions.retrieve(sessionId,{expand:['line_items','payment_intent.latest_charge']});}catch{fail(503,'PAYMENT_CONNECTION','決済サービスで支払い状況を確認できませんでした。あとで更新してください。');}};
  async function synchronize(order,stripe,event=null){if(!order.stripe_session_id)fail(409,'PAYMENT_PENDING','決済の受付を確認中です。元の購入ボタンから再度確認してください。');const session=await retrieve(stripe,order.stripe_session_id);return store.settle(order.id,verifyCheckoutSnapshot(session,order),event);}
