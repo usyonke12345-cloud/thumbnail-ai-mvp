@@ -89,7 +89,7 @@ export async function mountBillingAccount({
     const enabled = config?.configured && !busy && consent.checked;
     const eligible = current ? current.retryKey || current.checkoutUrl : selected && available(planById(selected));
     buy.disabled = !enabled || !eligible;
-    buy.textContent = live() ? (current ? 'Stripeで支払いを続ける' : 'Stripeの購入確認へ進む') : current ? 'テスト決済を続ける' : 'テスト決済を始める';
+    buy.textContent = live() ? (current ? '支払いを続ける' : '購入画面に進む') : current ? 'テスト決済を続ける' : 'テスト決済を始める';
     refresh.disabled = busy;
     consent.disabled = busy || !config?.configured || !eligible;
     choices.disabled = busy || !!current;

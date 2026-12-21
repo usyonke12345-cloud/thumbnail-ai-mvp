@@ -118,7 +118,7 @@ test('live consent binds the displayed price and mode, then refreshes the usable
   payload=JSON.parse(opts.body);paid=true;return {status:'paid'};
  }};
  await mountBillingAccount({session:{enabled:true,user:{id:'owner'}},client,document:app.document,location:{href:'https://example.test/account'},storage:{}});
- const buy=app.find('Stripeの購入確認へ進む');
+ const buy=app.find('購入画面に進む');
  assert.equal(buy.disabled,true);
  assert.doesNotMatch(app.texts(),/テスト決済|確認用の残高/);
  assert.match(app.texts(),/1\.99 USD/);
