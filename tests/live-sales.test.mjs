@@ -32,6 +32,7 @@ test('live launch requires separate Stripe secrets, a seller, Google and image c
 test('live sales isolate test money, verify signed payment once, and debit only saved PNGs',async()=>{
  const root=await mkdtemp(join(tmpdir(),'sales-test-')),env=settings(root);
  let session,attempts=0,failedCall=0;
+ let rejectQuality=false;
  let chargesEnabled=false;
  const stripe={
   accounts:{retrieve:async()=>({charges_enabled:chargesEnabled,capabilities:{card_payments:'active'}})},
@@ -51,6 +52,15 @@ test('live sales isolate test money, verify signed payment once, and debit only 
   async retrieve(id){assert.equal(id,session.id);return session;}
  }}};
  const output=png(),fetchImage=async (url,opts)=>{
+   if(url==='https://api.openai.com/v1/chat/completions'){
+    const request=JSON.parse(opts.body);
+    const fields=request.response_format.json_schema.schema.properties;
+    const content=fields.layoutId?{layoutId:'L01',supported:true,framing:'preserve_frame',textZone:'upper_left',typography:'quiet_caption',cropAnchor:'center'}:{
+     scores:Object.fromEntries(Object.keys(fields.scores.properties).map(key=>[key,92])),
+     defects:rejectQuality?['wrong_text']:[]
+    };
+    return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(content)}}]});
+   }
    assert.equal(url,'https://api.openai.com/v1/images/edits');
    assert.equal(opts.redirect,'error');
    if(++attempts===failedCall)return new Response('',{status:429});
@@ -126,16 +136,25 @@ test('live sales isolate test money, verify signed payment once, and debit only 
   assert.equal((await post(single,input,other)).status,402);
   const genKey=randomUUID(),result=await (await post(single,input,headers,genKey)).json();
   assert.equal(result.accountGeneration?.credits.available,14,JSON.stringify(result.error));
+  assert.equal(result.generation_version,'ai-complete-0.19.4');
   assert.equal((await post(single,input,headers,genKey)).status,200);assert.equal(attempts,1);
   const parent=app.accounts.store.history(owner.id).images[0];
   assert.equal((await post(single,{...input,revision:{parentImageId:randomUUID(),instruction:'文字を大きく',imageDataUrl:dataUrl(output)}})).status,400);
-  assert.equal((await post(single,{...input,revision:{parentImageId:parent.id,instruction:'文字を大きく',imageDataUrl:dataUrl(output)}})).status,200);
+  assert.equal((await post(single,{...input,revision:{parentImageId:parent.id,instruction:'文字を大きく',imageDataUrl:result.imageDataUrl}})).status,200);
   failedCall=3;
   assert.equal((await post(single,input)).status,429);assert.equal((await balance()).available,13);
   failedCall=5;
   const batch=await (await post(single+'-batch',input)).json();
   assert.equal(batch.accountGeneration?.credits.available,11,JSON.stringify(batch.error));
   assert.equal((await balance()).used,4);
+  rejectQuality=true;
+  const priorAttempts=attempts;
+  const rejected=await post(single,input);
+  assert.equal(rejected.status,502);
+  assert.equal((await rejected.json()).error.code,'QUALITY_REJECTED');
+  assert.equal(attempts-priorAttempts,2);
+  assert.equal((await balance()).available,11);
+  assert.equal((await balance()).held,0);
   charge.amount_refunded=199;
   assert.equal((await notify(true,true,true)).status,200);
   assert.equal((await balance()).available,0);assert.equal((await balance()).held,0);

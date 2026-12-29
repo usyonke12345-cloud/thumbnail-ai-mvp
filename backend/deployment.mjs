@@ -60,7 +60,7 @@ export async function startDeployment({env=process.env,listen=true,fetchImage,ma
   const {makeServer}=await import('./server.mjs'),disabled=async()=>{throw new ApiError(503,'PAID_GENERATION_DISABLED','公開準備用の環境です。画像生成は未有効です。');};
   const operatorPreview=config.operatorPreviewConfigured?await createOperatorPreview({accounts,root:config.paths.root,email:env.THUMBNAIL_PREVIEW_OPERATOR_EMAIL.trim().toLowerCase(),apiKey:env.THUMBNAIL_PREVIEW_IMAGE_API_KEY.trim(),fetchImage}):null;
   if(config.operatorPreviewConfigured&&!operatorPreview)console.warn('Operator image preview inactive: configure the email of a signed-in Google-linked account.');
-  const paid=live?createPaidGeneration({accounts,root:config.paths.root,fetchImage,apiKey:(env.THUMBNAIL_LIVE_IMAGE_API_KEY??env.THUMBNAIL_PREVIEW_IMAGE_API_KEY).trim()}):null;
+  const paid=live?createPaidGeneration({accounts,root:config.paths.root,fetchImage,qualityEnabled:env.THUMBNAIL_QUALITY_REVIEW_ENABLED!=='false',apiKey:(env.THUMBNAIL_LIVE_IMAGE_API_KEY??env.THUMBNAIL_PREVIEW_IMAGE_API_KEY).trim()}):null;
   const server=makeServer({
    accounts,operatorPreview,paid,complete:paid?.complete??operatorPreview?.complete??disabled,batchComplete:paid?.batchComplete??disabled,supportContact:readSupportContact(env),
    referenceLibrary:createReferenceStore({root:config.paths.references}),

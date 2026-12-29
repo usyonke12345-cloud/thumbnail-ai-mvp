@@ -18,6 +18,7 @@
     "start:preview": "node scripts/start-deployment.mjs"
   },
   "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "fontkit": "2.0.4",
     "google-auth-library": "11.3.4",
     "stripe": "23.2.0"

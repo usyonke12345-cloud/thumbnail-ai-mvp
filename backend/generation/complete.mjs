@@ -9,6 +9,8 @@ import {prepareCompleteReferences} from '../references/selection.mjs';
 import {referenceContextText} from '../../shared/thumbnail-references.mjs';
 import {sourcePhotoInputs} from '../../shared/multi-photo.mjs';
 import {batchArtDirection} from './complete-batch-directions.mjs';
+import {generateWithQuality} from './quality-loop.mjs';
+import {QUALITY_VERSION} from './quality-layouts.mjs';
 // 0.18 adjusts automatic headline placement while retaining the request's language and script.
 export const COMPLETE_GENERATION_VERSION='ai-complete-0.18.0';
 export const MULTI_COMPLETE_GENERATION_VERSION='ai-complete-0.18.1';
@@ -37,10 +39,22 @@ export function validateComplete(value){
  const {additionalImageDataUrls,...base}=value;
  return {...base,...(additionalImages.length?{additionalImageDataUrls:additionalImages}:{}),brief,...(feedback?{feedback}:{}),...(value.visualIntent!==undefined?{visualIntent}:{}),headline:headlineMode==='auto'?null:value.headline,headlineMode,design,composition,complete:true};
 }
-export async function generateComplete(value,{generate=generateBackground,references,expectedReferenceContext}={}){
+export async function generateComplete(value,{generate=generateBackground,references,expectedReferenceContext,quality}={}){
  const input=await prepareCompleteReferences(validateComplete(value),references);
  if(expectedReferenceContext&&JSON.stringify(input._references?.context)!==JSON.stringify(expectedReferenceContext))throw new ApiError(409,'VALIDATION_A_MISMATCH','生成直前に参考資料が変わりました。生成せずに停止しました。入力を固定し直してください。');
  const result=completeResult(input,null);
+ if(quality){
+  try{
+   const imageDataUrl=await generateWithQuality(input,{...quality,generate});
+   return {...result,imageDataUrl,generation_version:QUALITY_VERSION,limitations:[
+    ...(input._references?[referenceContextText(input._references.context)]:[]),
+    '画像の自動確認を行いました。文字、人物、写真の保持は公開前にもご確認ください。'
+   ]};
+  }catch(error){
+   // Only fall back before any image generation or quality verdict.
+   if(!quality.fallbackOnPlanFailure||error.code!=='QUALITY_PLAN_UNAVAILABLE')throw error;
+  }
+ }
  return {...result,imageDataUrl:await generate(input)};
 }
 export function completeResult(input,imageDataUrl){

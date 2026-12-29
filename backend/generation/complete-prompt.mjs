@@ -7,6 +7,7 @@ import {multiPhotoPrompt} from './complete-multi-prompt.mjs';
 import {completePhotoFinishInstructions} from './complete-photo-finish.mjs';
 import {completeEmphasisInstructions} from './complete-emphasis.mjs';
 import {batchArtInstructions} from './complete-batch-directions.mjs';
+import {qualityInstructions} from './quality-layouts.mjs';
 // This boundary applies to every design, including references and revisions.
 // It is an edit instruction, not a claim that the output has been verified.
 const peopleSourceRule=[
@@ -65,5 +66,5 @@ function baseCompletePrompt(input){
 export function completePrompt(input){
  const base=baseCompletePrompt(input),direction=batchArtInstructions(input);
  const automatic=!input.revision&&(input.composition??'auto')==='auto';
- return [base,direction,automatic?automaticHeadlinePlacement:''].filter(Boolean).join('\n');
+ return [base,direction,qualityInstructions(input),automatic?automaticHeadlinePlacement:''].filter(Boolean).join('\n');
 }

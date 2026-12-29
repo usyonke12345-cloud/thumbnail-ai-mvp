@@ -39,11 +39,22 @@ export function createOpenAIBackgroundProvider({env=process.env,fetchImpl=(...ar
       busy=true;calls++;
     }
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),timeoutMs);
+    const timer=setTimeout(()=>controller.abort(),input._qualityDraft?Math.min(timeoutMs,40000):timeoutMs);
     try {
       const complete=input.complete===true;
       let editBody;
-      if(complete){editBody=new FormData();for(const [key,value]of Object.entries({...COMPLETE_IMAGE_SETTINGS,prompt:completePrompt(input)}))editBody.set(key,String(value));editBody.append('image[]',new Blob([Buffer.from(input.imageDataUrl.split(',')[1],'base64')],{type:'image/png'}),'source.png');for(const [index,url]of (input.additionalImageDataUrls??[]).entries())editBody.append('image[]',new Blob([Buffer.from(url.slice(22),'base64')],{type:'image/png'}),`source-${index+2}.png`);if(input.revision)editBody.append('image[]',new Blob([Buffer.from(input.revision.imageDataUrl.slice(22),'base64')],{type:'image/png'}),'previous.png');for(const [index,asset]of (input._references?.assets??[]).entries())editBody.append('image[]',new Blob([asset.bytes],{type:asset.mimeType}),`reference-${index+1}.${asset.extension}`);}
+      if(complete){
+       editBody=new FormData();
+       for(const [key,value]of Object.entries({...COMPLETE_IMAGE_SETTINGS,prompt:completePrompt(input)}))editBody.set(key,String(value));
+       const appendPng=(url,name)=>editBody.append('image[]',new Blob([Buffer.from(url.slice(22),'base64')],{type:'image/png'}),name);
+       appendPng(input.imageDataUrl,'source.png');
+       for(const [index,url]of (input.additionalImageDataUrls??[]).entries())appendPng(url,`source-${index+2}.png`);
+       if(input.revision)appendPng(input.revision.imageDataUrl,'previous.png');
+       for(const [index,asset]of (input._references?.assets??[]).entries()){
+        editBody.append('image[]',new Blob([asset.bytes],{type:asset.mimeType}),`reference-${index+1}.${asset.extension}`);
+       }
+       if(input._qualityDraft)appendPng(input._qualityDraft,'quality-draft.png');
+      }
       const response=complete?await fetchImpl('https://api.openai.com/v1/images/edits',{method:'POST',signal:controller.signal,headers:{Authorization:`Bearer ${env.OPENAI_API_KEY.trim()}`},body:editBody}):await backgroundRequest();
       async function backgroundRequest(){return fetchImpl(ENDPOINT,{method:'POST',signal:controller.signal,headers:{'Authorization':`Bearer ${env.OPENAI_API_KEY.trim()}`,'Content-Type':'application/json'},body:JSON.stringify({model:MODEL,n:1,size:'1536x1024',quality:'low',output_format:'png',prompt:[
         'Create a visually striking background illustration for a YouTube thumbnail.',

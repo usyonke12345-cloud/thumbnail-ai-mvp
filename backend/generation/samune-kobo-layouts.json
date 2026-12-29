@@ -1,0 +1,506 @@
+{
+  "version": "1.0",
+  "language": "ja",
+  "purpose": "サムネ工房の初回生成向上のためのオリジナル構図ルール。特定クリエイターのサムネイルやブランドを再現しない。",
+  "research": {
+    "method": "公開記事内のチャンネル画面・グリッド画像を目視。部分的に見切れていて構図を判別できないタイル、ロゴ単体、AI生成見本を除外。抽出数100はグリッド内の選定タイル数。個々の動画URL・CTR・全時点の再生数は取得していない。古い画面や紹介サイトも含む。",
+    "sample_count": 100,
+    "sources": [
+      {
+        "channel": "MrBeast",
+        "count": 14,
+        "selection": "0-0: 2 left; 0-3: 6 center/right; 0-11: 6 center/right",
+        "urls": [
+          "https://www.elfinanciero.com.mx/bloomberg-businessweek/2025/10/09/mrbeast-el-imperio-millonario-que-ya-compite-con-disney/",
+          "https://medium.com/%40ChampRockwell/marketing-case-study-mrbeast-37dd891f76b8",
+          "https://www.techspot.com/article/2969-youtube-happy-bday/"
+        ]
+      },
+      {
+        "channel": "Mark Rober",
+        "count": 3,
+        "selection": "0-4: middle column, 3 rows",
+        "urls": [
+          "https://www.opus.pro/blog/mark-robers-growth-playbook-how-he-engineered-one-of-youtubes-most-trusted-brands"
+        ]
+      },
+      {
+        "channel": "Yes Theory",
+        "count": 4,
+        "selection": "0-5: first 2 columns, 2 rows; display component sample",
+        "urls": [
+          "https://www.framer.com/marketplace/components/youtube-video-grid/"
+        ]
+      },
+      {
+        "channel": "Marques Brownlee",
+        "count": 8,
+        "selection": "0-6: first 2 rows",
+        "urls": [
+          "https://packapop.com/blogs/youtube-success-blog/best-niches-for-youtube"
+        ]
+      },
+      {
+        "channel": "Joshua Weissman",
+        "count": 2,
+        "selection": "1-0: first 2 complete thumbnails",
+        "urls": [
+          "https://www.creator-hero.com/blog/best-youtube-channel-ideas-to-start-in-2025"
+        ]
+      },
+      {
+        "channel": "Ali Abdaal",
+        "count": 4,
+        "selection": "1-1: middle and right, 2 rows",
+        "urls": [
+          "https://1of10.com/blog/make-money-youtube-examples/"
+        ]
+      },
+      {
+        "channel": "Veritasium",
+        "count": 9,
+        "selection": "1-3: 3 fully legible columns, 3 rows",
+        "urls": [
+          "https://quantrimang.com/cuoc-song/nhung-kenh-day-stem-hay-nhat-tren-youtube-209268"
+        ]
+      },
+      {
+        "channel": "Dream",
+        "count": 3,
+        "selection": "1-4: first 3 recognizable popular-video tiles",
+        "urls": [
+          "https://www.revid.ai/blog/how-to-start-a-faceless-youtube-channel"
+        ]
+      },
+      {
+        "channel": "Jeff Nippard",
+        "count": 4,
+        "selection": "1-5: first 2 columns, 2 rows",
+        "urls": [
+          "https://www.exercise.com/grow/how-to-get-fitness-clients-on-youtube/"
+        ]
+      },
+      {
+        "channel": "Kara and Nate",
+        "count": 12,
+        "selection": "1-11: first 2 horizontal rows of 6",
+        "urls": [
+          "https://medium.com/%40devashrisamani/interface-evaluation-of-youtube-based-on-nielsens-10-usability-heuristics-fad1eb8fb331"
+        ]
+      },
+      {
+        "channel": "Peter McKinnon",
+        "count": 4,
+        "selection": "1-8: first 2 columns, 2 rows",
+        "urls": [
+          "https://www.hostinger.com/tutorials/how-to-start-a-photography-business"
+        ]
+      },
+      {
+        "channel": "Nami's life",
+        "count": 3,
+        "selection": "1-9: 3 first video tiles",
+        "urls": [
+          "https://www.lemon8-app.com/whoismymay/7322051182170653186?region=th"
+        ]
+      },
+      {
+        "channel": "HikakinTV",
+        "count": 9,
+        "selection": "1-12: 3 right columns in rows 1, 2, 4; logo row excluded",
+        "urls": [
+          "https://note.com/mexce/n/nbf29d6ca5979"
+        ]
+      },
+      {
+        "channel": "中田敦彦のYouTube大学",
+        "count": 2,
+        "selection": "1-7: center column, 2 rows",
+        "urls": [
+          "https://laiso.hatenablog.com/entry/2022/04/01/extreme-benkyokai"
+        ]
+      },
+      {
+        "channel": "料理研究家リュウジのバズレシピ",
+        "count": 12,
+        "selection": "2-0: first 4 columns, 3 rows",
+        "urls": [
+          "https://www.j-cast.com/2022/05/17437435.html?p=all"
+        ]
+      },
+      {
+        "channel": "Olympics",
+        "count": 7,
+        "selection": "2-7: first 2 rows of 3 + first item row 3",
+        "urls": [
+          "https://sports.stackexchange.com/questions/26182/why-do-official-olympics-youtube-channel-in-usa-hiding-indian-videos"
+        ]
+      }
+    ]
+  },
+  "global_rules": {
+    "canvas": [
+      1280,
+      720
+    ],
+    "safe_margin_ratio": 0.05,
+    "avoid_bottom_right_duration": true,
+    "prioritize_user_photos": true,
+    "preserve_identity": true,
+    "main_subject_count": 1,
+    "text": "短い見出し。タイトルの丸写しを避け、画像内文字は生成後にフォントで描画する。素材になければ数値・成果・場所・商品名・表情・対戦結果を創作しない。",
+    "fallback": "人物写真なしなら対象物を主役にする。比較素材がない場合は単体パターンへ。",
+    "small_preview": [
+      320,
+      180
+    ],
+    "selection": "タイトル・ジャンル・素材の種類から意図を抽出し、必須素材・事実条件を満たす構図だけを候補にする。ジャンル適合、訴求適合、素材適合、視認性で順位付け。最上位を生成。",
+    "quality_check": [
+      "小画面で主役を識別できる",
+      "文字は正確で読みやすい",
+      "タイトルと内容に一致",
+      "元人物の同一性・製品の形状を維持",
+      "ノイズ・重複・過剰な矢印・切れ・不自然な手を避ける"
+    ],
+    "score": {
+      "topic_fit": 25,
+      "subject_clarity": 25,
+      "mobile_readability": 20,
+      "composition": 15,
+      "visual_quality": 15
+    },
+    "failure_rule": "事実不一致、人物・商品改変、文字誤り、切れは失格。上記自己評価はCTR予測ではない。運用で初回採用率と生成時間を計測。"
+  },
+  "patterns": [
+    {
+      "id": "E01",
+      "genre": "エンタメ",
+      "name": "主役＋巨大対象",
+      "trigger": "挑戦、大型企画、驚き",
+      "layout": "人物を左40%、対象を右60%に大きく。視線を対象へ。",
+      "style": "強い明暗差、背景を整理",
+      "text_rule": "なし〜短い数値",
+      "example": "1億円",
+      "guardrail": "対象の規模が実際に確認できる場合のみ"
+    },
+    {
+      "id": "E02",
+      "genre": "エンタメ",
+      "name": "極端な比較",
+      "trigger": "価格、規模、ランクの比較",
+      "layout": "左右半分に同サイズで対象2つ、中央に境界線。",
+      "style": "左右を異なる色温度に",
+      "text_rule": "左右に短いラベル",
+      "example": "1円 / 1万円",
+      "guardrail": "比較対象・金額は入力と一致"
+    },
+    {
+      "id": "E03",
+      "genre": "エンタメ",
+      "name": "限界チャレンジ",
+      "trigger": "耐久、時間制限、挑戦",
+      "layout": "中央に主役、背後に舞台、左上に大きな制約数値。",
+      "style": "背景の彩度を下げ人物を明るく",
+      "text_rule": "数値＋単位のみ",
+      "example": "24時間",
+      "guardrail": "時間は動画の事実のみ"
+    },
+    {
+      "id": "E04",
+      "genre": "エンタメ",
+      "name": "謎の対象",
+      "trigger": "開封、発見、検証",
+      "layout": "右に一部を隠した対象、左に反応する人物または手。",
+      "style": "暗めの背景と対象の局所照明",
+      "text_rule": "疑問形1つ",
+      "example": "中身は？",
+      "guardrail": "実物を捏造しない"
+    },
+    {
+      "id": "E05",
+      "genre": "エンタメ",
+      "name": "決定的瞬間",
+      "trigger": "対決、成功、失敗",
+      "layout": "動きの方向を対角線に配置。主役と対象の距離を短く。",
+      "style": "強い輪郭、自然な動き",
+      "text_rule": "原則なし",
+      "example": "—",
+      "guardrail": "動画に存在するシーンを使う"
+    },
+    {
+      "id": "L01",
+      "genre": "Vlog・旅行",
+      "name": "映画的ワイド",
+      "trigger": "旅行、街、風景、冒険",
+      "layout": "風景を画面全体に、人物を片側1/3に小さめに。",
+      "style": "自然光、統一した色温度",
+      "text_rule": "0〜1短句",
+      "example": "ひとり旅",
+      "guardrail": "場所の特徴を維持"
+    },
+    {
+      "id": "L02",
+      "genre": "Vlog・旅行",
+      "name": "生活のワンシーン",
+      "trigger": "ルーティン、日常、暮らし",
+      "layout": "窓辺の人物または手元、余白は右上。",
+      "style": "柔らかい自然光、落ち着いた色",
+      "text_rule": "任意の小さな文字",
+      "example": "朝5時",
+      "guardrail": "元写真の雰囲気維持"
+    },
+    {
+      "id": "L03",
+      "genre": "Vlog・旅行",
+      "name": "場所＋人物",
+      "trigger": "海外生活、街歩き",
+      "layout": "背景のランドマークを中央奥に、人物は左下または右下。",
+      "style": "青空や街の自然色",
+      "text_rule": "地名1つ",
+      "example": "TOKYO",
+      "guardrail": "ランドマークを偽造しない"
+    },
+    {
+      "id": "L04",
+      "genre": "Vlog・旅行",
+      "name": "旅の3カット",
+      "trigger": "旅程、1日、体験のまとめ",
+      "layout": "主写真を左60%、右に縦2枚の補助写真。",
+      "style": "写真間で色を統一",
+      "text_rule": "任意の地名・日数",
+      "example": "3日間",
+      "guardrail": "提供画像2〜3枚が必要"
+    },
+    {
+      "id": "L05",
+      "genre": "Vlog・旅行",
+      "name": "孤独・没入",
+      "trigger": "一人旅、静かな生活、ドキュメンタリー",
+      "layout": "主役を中央下、広い空間または自然を背景に。",
+      "style": "控えめなコントラスト、深い奥行き",
+      "text_rule": "なし",
+      "example": "—",
+      "guardrail": "存在しない場所を生成しない"
+    },
+    {
+      "id": "T01",
+      "genre": "ガジェット・レビュー",
+      "name": "製品単体ヒーロー",
+      "trigger": "新製品、開封、レビュー",
+      "layout": "製品を中央または右に60%、余白に短い情報。",
+      "style": "スタジオ照明、単色背景",
+      "text_rule": "製品名か短い評価",
+      "example": "新型",
+      "guardrail": "製品形状とロゴを維持"
+    },
+    {
+      "id": "T02",
+      "genre": "ガジェット・レビュー",
+      "name": "手持ちクローズアップ",
+      "trigger": "スマホ、日用品、カメラ",
+      "layout": "手に持った製品を中央手前、顔または背景は控えめ。",
+      "style": "製品にピント、背景を軽くぼかす",
+      "text_rule": "原則なし",
+      "example": "—",
+      "guardrail": "指や製品の形を破綻させない"
+    },
+    {
+      "id": "T03",
+      "genre": "ガジェット・レビュー",
+      "name": "新旧比較",
+      "trigger": "買い替え、世代比較",
+      "layout": "左右の製品を同じ角度とサイズで配置。",
+      "style": "中立背景、左右の差を明確に",
+      "text_rule": "機種名2つ",
+      "example": "旧型 / 新型",
+      "guardrail": "提供製品の違いを忠実に"
+    },
+    {
+      "id": "T04",
+      "genre": "ガジェット・レビュー",
+      "name": "価格ショック",
+      "trigger": "セール、コスパ、レビュー",
+      "layout": "左に製品、右に大きな価格。",
+      "style": "高コントラストの1アクセント色",
+      "text_rule": "価格を1つ",
+      "example": "¥9,800",
+      "guardrail": "価格が入力に含まれる場合のみ"
+    },
+    {
+      "id": "T05",
+      "genre": "ガジェット・レビュー",
+      "name": "欠点フォーカス",
+      "trigger": "不具合、注意、検証",
+      "layout": "対象右寄り、問題箇所を拡大枠で示す。",
+      "style": "対象以外は簡素",
+      "text_rule": "短い疑問",
+      "example": "ここが弱点？",
+      "guardrail": "未確認の欠陥を描かない"
+    },
+    {
+      "id": "K01",
+      "genre": "教育・ビジネス",
+      "name": "人物＋大見出し",
+      "trigger": "学習、解説、ビジネス",
+      "layout": "人物右40%、左側に最大2行の見出し。",
+      "style": "明るい単色背景",
+      "text_rule": "日本語4〜10字 / 英語2〜5語",
+      "example": "勉強のコツ",
+      "guardrail": "講師の顔は提供素材のみ"
+    },
+    {
+      "id": "K02",
+      "genre": "教育・ビジネス",
+      "name": "数値ベネフィット",
+      "trigger": "時間短縮、語彙、習慣",
+      "layout": "大きな数値を左、説明対象を右。",
+      "style": "1色アクセント",
+      "text_rule": "数値＋短い補足",
+      "example": "10分で理解",
+      "guardrail": "実績・所要時間は明記されたもののみ"
+    },
+    {
+      "id": "K03",
+      "genre": "教育・ビジネス",
+      "name": "誤りと正解",
+      "trigger": "間違い、文法、勉強法",
+      "layout": "左右2区画に誤りと正解。",
+      "style": "赤と緑を補助的に使用",
+      "text_rule": "対比ラベル2つ",
+      "example": "NG / OK",
+      "guardrail": "正誤判定は動画入力に基づく"
+    },
+    {
+      "id": "K04",
+      "genre": "教育・ビジネス",
+      "name": "図解の核心",
+      "trigger": "科学、IT、仕組み",
+      "layout": "中央に1つの簡潔な図、人物は任意で小さく。",
+      "style": "中立色と対比色",
+      "text_rule": "用語か疑問1つ",
+      "example": "なぜ動く？",
+      "guardrail": "図は正確に、情報過多を避ける"
+    },
+    {
+      "id": "K05",
+      "genre": "教育・ビジネス",
+      "name": "謎＋問い",
+      "trigger": "科学、歴史、解説",
+      "layout": "謎の現象・対象を右大きく、左に疑問。",
+      "style": "暗背景と強い局所光",
+      "text_rule": "短い疑問",
+      "example": "なぜ？",
+      "guardrail": "科学的根拠のない描写を避ける"
+    },
+    {
+      "id": "S01",
+      "genre": "筋トレ・スポーツ",
+      "name": "決定的プレー",
+      "trigger": "試合、ハイライト",
+      "layout": "選手とボールを画面中央、進行方向に余白。",
+      "style": "自然なスタジアム照明、背景を整える",
+      "text_rule": "原則なしまたは大会名",
+      "example": "決勝",
+      "guardrail": "実際の撮影素材を優先"
+    },
+    {
+      "id": "S02",
+      "genre": "筋トレ・スポーツ",
+      "name": "対戦カード",
+      "trigger": "試合、対決",
+      "layout": "左右に選手またはチーム、中央にVS。",
+      "style": "チーム識別色",
+      "text_rule": "チーム名2つ",
+      "example": "A VS B",
+      "guardrail": "実際の対戦カードのみ"
+    },
+    {
+      "id": "S03",
+      "genre": "筋トレ・スポーツ",
+      "name": "フォーム比較",
+      "trigger": "筋トレ、技術指導",
+      "layout": "左右に同じ動作の2段階、違いを注釈。",
+      "style": "中立背景、細い矢印",
+      "text_rule": "短いラベル",
+      "example": "OK / NG",
+      "guardrail": "フォームの安全性と正誤を勝手に決めない"
+    },
+    {
+      "id": "S04",
+      "genre": "筋トレ・スポーツ",
+      "name": "進歩タイムライン",
+      "trigger": "成長、改善、経過",
+      "layout": "左右に実際の前後写真、中央は区切り。",
+      "style": "光・倍率を可能な限り揃える",
+      "text_rule": "実際の期間",
+      "example": "30日間",
+      "guardrail": "身体変化を画像で捏造しない"
+    },
+    {
+      "id": "S05",
+      "genre": "筋トレ・スポーツ",
+      "name": "種目・記録",
+      "trigger": "リフト、記録、練習",
+      "layout": "主役または競技用具を右、記録を左。",
+      "style": "暗い背景、輪郭光",
+      "text_rule": "重量・スコア等",
+      "example": "110kg",
+      "guardrail": "入力にある記録のみ"
+    },
+    {
+      "id": "F01",
+      "genre": "料理・グルメ",
+      "name": "完成品どアップ",
+      "trigger": "レシピ、料理、食べ歩き",
+      "layout": "料理を中央に70%、余白を片側に。",
+      "style": "柔らかい光、食感を強調",
+      "text_rule": "料理名1つ",
+      "example": "濃厚パスタ",
+      "guardrail": "実際の料理を忠実に"
+    },
+    {
+      "id": "F02",
+      "genre": "料理・グルメ",
+      "name": "料理＋リアクション",
+      "trigger": "食レポ、食べ比べ",
+      "layout": "料理を左60%、人物を右40%。",
+      "style": "暖色系、表情に自然な光",
+      "text_rule": "任意の短句",
+      "example": "これは旨い",
+      "guardrail": "表情や評価を捏造しない"
+    },
+    {
+      "id": "F03",
+      "genre": "料理・グルメ",
+      "name": "原材料→完成",
+      "trigger": "レシピ、簡単料理",
+      "layout": "左に素材、右に完成品。矢印は1本。",
+      "style": "清潔な背景、色を統一",
+      "text_rule": "短い手順訴求",
+      "example": "3材料",
+      "guardrail": "材料数は実際のもの"
+    },
+    {
+      "id": "F04",
+      "genre": "料理・グルメ",
+      "name": "断面・食感",
+      "trigger": "パン、肉、スイーツ",
+      "layout": "断面や湯気を大きく中央へ。",
+      "style": "接写、自然な質感",
+      "text_rule": "原則なし",
+      "example": "—",
+      "guardrail": "実物の断面を使用"
+    },
+    {
+      "id": "F05",
+      "genre": "料理・グルメ",
+      "name": "食べ比べ3択",
+      "trigger": "ランキング、比較",
+      "layout": "料理3つを均等に配置、主役を中央に。",
+      "style": "統一撮影、色の差を活かす",
+      "text_rule": "短い比較ラベル",
+      "example": "どれが一番？",
+      "guardrail": "実際に比較された品のみ"
+    }
+  ]
+}
