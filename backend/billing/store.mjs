@@ -57,8 +57,25 @@ export function createBillingStore({db,live=false,clock=()=>Date.now(),onStorage
    `SELECT * FROM billing_${mode}_orders WHERE user_id=? AND request_key=?`
  ).get(userId, key);
  const raw=id=>db.prepare(`SELECT * FROM billing_${mode}_orders WHERE id=?`).get(id);
+ const customerOrder=id=>{
+  const row=raw(id);
+  return row?.status==='operator_grant'?null:row;
+ };
  const view=row=>row?{id:row.id,packId:row.pack_id,credits:row.credits,amount:row.amount,currency:row.currency,mode,status:row.status,createdAt:new Date(row.created_at).toISOString(),updatedAt:new Date(row.updated_at).toISOString(),checkoutUrl:['open','pending'].includes(row.status)?row.checkout_url:null,retryKey:row.status==='creating'?row.request_key:null}:null;
  return {balance,raw,summary,byRequest,live,usage,
+  grantOperatorTest(userId,reference){
+   if(!live||typeof reference!=='string'||!/^[-a-zA-Z0-9_]{8,80}$/.test(reference))throw Error('A live operator test reference is required');
+   return transaction(()=>{
+    const requestKey='operator-test:'+reference;
+    if(byRequest(userId,requestKey))return balance(userId);
+    const now=clock(),id=randomUUID();
+    db.prepare(`INSERT INTO billing_live_orders
+     (id,user_id,request_key,pack_id,catalog_version,credits,amount,currency,mode,status,created_at,updated_at)
+     VALUES(?,?,?,'operator-test',?,1,0,'internal','live','operator_grant',?,?)`).run(id,userId,requestKey,LIVE_VERSION,now,now);
+    db.prepare("INSERT INTO billing_live_credit_ledger VALUES(?,'grant',?,1,?)").run(id,userId,now);
+    return balance(userId);
+   });
+  },
   begin(userId, requestKey, packId = TEST_PACK.id) {
     if (typeof requestKey !== 'string' || !/^[-a-zA-Z0-9_]{16,120}$/.test(requestKey))
       fail(400,'IDEMPOTENCY_REQUIRED','購入受付のIDを確認してください。');
@@ -93,16 +110,16 @@ export function createBillingStore({db,live=false,clock=()=>Date.now(),onStorage
     });
   },
   attach(orderId,sessionId,checkoutUrl){return transaction(()=>{const row=raw(orderId);if(!row||row.stripe_session_id&&row.stripe_session_id!==sessionId)fail(409,'PAYMENT_MISMATCH','決済の受付情報が一致しません。');db.prepare(`UPDATE billing_${mode}_orders SET stripe_session_id=?,checkout_url=?,status=CASE WHEN status='creating' THEN 'open' ELSE status END,updated_at=? WHERE id=?`).run(sessionId,checkoutUrl,clock(),orderId);return view(raw(orderId));});},
-  owned(userId,id){const row=raw(id);if(!row||row.user_id!==userId)fail(404,'NOT_FOUND','購入受付がありません。');return row;},
-  order:(userId,id)=>{const row=raw(id);if(!row||row.user_id!==userId)fail(404,'NOT_FOUND','購入受付がありません。');return view(row);},
-  history:userId=>({orders:db.prepare(`SELECT * FROM billing_${mode}_orders WHERE user_id=? ORDER BY created_at DESC,id LIMIT 30`).all(userId).map(view),[live?'credits':'testCredits']:balance(userId)}),
+  owned(userId,id){const row=customerOrder(id);if(!row||row.user_id!==userId)fail(404,'NOT_FOUND','購入受付がありません。');return row;},
+  order:(userId,id)=>{const row=customerOrder(id);if(!row||row.user_id!==userId)fail(404,'NOT_FOUND','購入受付がありません。');return view(row);},
+  history:userId=>({orders:db.prepare(`SELECT * FROM billing_${mode}_orders WHERE user_id=? AND status<>'operator_grant' ORDER BY created_at DESC,id LIMIT 30`).all(userId).map(view),[live?'credits':'testCredits']:balance(userId)}),
   bySession:id=>db.prepare(`SELECT * FROM billing_${mode}_orders WHERE stripe_session_id=?`).get(id),
   byPaymentIntent:id=>db.prepare(`SELECT * FROM billing_${mode}_orders WHERE payment_intent_id=?`).get(id),
   processed:eventId=>!!db.prepare(`SELECT event_id FROM billing_${mode}_events WHERE event_id=?`).get(eventId),
   ignoreEvent(event){db.prepare(`INSERT OR IGNORE INTO billing_${mode}_events VALUES(?,?,NULL,?)`).run(event.id,event.type,clock());},
   settle(orderId,proof,event=null){return transaction(()=>{
    if(event&&db.prepare(`SELECT event_id FROM billing_${mode}_events WHERE event_id=?`).get(event.id))return view(raw(orderId));
-   const row=raw(orderId);if(!row||row.stripe_session_id&&row.stripe_session_id!==proof.sessionId||row.payment_intent_id&&proof.paymentIntentId&&row.payment_intent_id!==proof.paymentIntentId)fail(409,'PAYMENT_MISMATCH','決済の受付情報が一致しません。');
+   const row=customerOrder(orderId);if(!row||row.stripe_session_id&&row.stripe_session_id!==proof.sessionId||row.payment_intent_id&&proof.paymentIntentId&&row.payment_intent_id!==proof.paymentIntentId)fail(409,'PAYMENT_MISMATCH','決済の受付情報が一致しません。');
    let status=row.status;
    if(proof.review){
     const grant=db.prepare(`SELECT quantity FROM billing_${mode}_credit_ledger WHERE order_id=? AND kind='grant'`).get(orderId),revoke=db.prepare(`SELECT quantity FROM billing_${mode}_credit_ledger WHERE order_id=? AND kind='revoke'`).get(orderId);

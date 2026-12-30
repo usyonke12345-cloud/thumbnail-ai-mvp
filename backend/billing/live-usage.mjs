@@ -23,16 +23,17 @@ export function liveUsage(db) {
     for(const row of rows){
       held+=row.held;
       used+=row.used;
-      if(row.status!=='paid')continue;
+      if(row.status!=='paid'&&row.status!=='operator_grant')continue;
       const pack=findPack(row.pack_id);
-      const period=pack.months ? planTerm(row.start_at,pack.months,now).month : 0;
+      if(!pack&&row.status!=='operator_grant')continue;
+      const period=pack?.months ? planTerm(row.start_at,pack.months,now).month : 0;
       if(period==null)continue;
-      const bucket=buckets.get(row.id)??{id:row.id,period,remaining:row.credits};
+      const bucket=buckets.get(row.id)??{id:row.id,period,remaining:row.credits,test:row.status==='operator_grant'};
       if(row.period===period)bucket.remaining-=row.used+row.held;
       buckets.set(row.id,bucket);
     }
-    // Spend expiring monthly credits before the non-expiring trial.
-    const funds=[...buckets.values()].sort((a,b)=>b.period-a.period);
+    // Spend operator test credits first, then expiring monthly credits.
+    const funds=[...buckets.values()].sort((a,b)=>Number(b.test)-Number(a.test)||b.period-a.period);
     for(const item of funds)available+=item.remaining;
     return {funds,credits:{available,held,used,granted:available+held+used}};
   }
@@ -46,7 +47,8 @@ export function liveUsage(db) {
     throw new ApiError(402,'CREDITS_REQUIRED','生成枠が足りません。料金プランをご確認ください。');
   }
   function settle(jobId,count){
-    const holds=db.prepare('SELECT * FROM billing_live_usage WHERE job_id=? AND used IS NULL ORDER BY period DESC').all(jobId);
+    const holds=db.prepare(`SELECT u.* FROM billing_live_usage u JOIN billing_live_orders o ON o.id=u.order_id
+      WHERE u.job_id=? AND u.used IS NULL ORDER BY (o.status='operator_grant') DESC,u.period DESC`).all(jobId);
     for(const row of holds){
       const used=Math.min(row.quantity,count);
       db.prepare('UPDATE billing_live_usage SET used=? WHERE job_id=? AND order_id=?').run(used,jobId,row.order_id);

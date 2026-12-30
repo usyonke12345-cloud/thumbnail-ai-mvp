@@ -21,6 +21,30 @@ const settings=root=>({
  STRIPE_LIVE_SECRET_KEY:'rk_live_'+'SYNTHETICneverReal',STRIPE_LIVE_WEBHOOK_SECRET:'whsec_'+'SYNTHETIConly',
  THUMBNAIL_PREVIEW_IMAGE_API_KEY:'sk-synthetic-image'
 });
+test('an operator test grant is idempotent, isolated, refundable and consumed by a saved PNG',()=>{
+ const store=createAccountStore({filename:':memory:',live:true});
+ try{
+  const owner=store.create('operator@example.test','unused');
+  const other=store.create('other@example.test','unused');
+  const reference='close-up-check-01';
+  assert.equal(store.billing.grantOperatorTest(owner.id,reference).available,1);
+  assert.equal(store.billing.grantOperatorTest(owner.id,reference).available,1);
+  assert.equal(store.balance(other.id).available,0);
+  assert.equal(store.billing.summary(owner.id).trialEligible,true);
+  assert.deepEqual(store.billing.history(owner.id).orders,[]);
+  const internal=store.billing.byRequest(owner.id,'operator-test:'+reference);
+  assert.throws(()=>store.billing.settle(internal.id,{paid:true}),error=>error.code==='PAYMENT_MISMATCH');
+  const failed=store.begin(owner.id,randomUUID(),{},1).job;
+  assert.equal(store.balance(owner.id).held,1);
+  store.fail(failed,new Error('test failure'));
+  assert.equal(store.balance(owner.id).available,1);
+  const saved=store.begin(owner.id,randomUUID(),{},1).job;
+  store.complete(saved,'Operator test',{mode:'ai_complete',imageDataUrl:dataUrl(png()),width:1536,height:864,generation_version:'test'});
+  assert.deepEqual(store.balance(owner.id),{available:0,held:0,used:1,granted:1});
+  assert.equal(store.billing.grantOperatorTest(owner.id,reference).available,0);
+  store.closeAccount(owner.id);
+ }finally{store.close();}
+});
 test('live launch requires separate Stripe secrets, a seller, Google and image credentials',async()=>{
  const env=settings(tmpdir());
  for(const patch of [{STRIPE_LIVE_SECRET_KEY:'sk_test_SYNTHETICfake'},{STRIPE_LIVE_WEBHOOK_SECRET:''},
