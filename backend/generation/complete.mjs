@@ -45,10 +45,11 @@ export async function generateComplete(value,{generate=generateBackground,refere
  const result=completeResult(input,null);
  if(quality){
   try{
-   const imageDataUrl=await generateWithQuality(input,{...quality,generate});
+   const {imageDataUrl,layoutVariation}=await generateWithQuality(input,{...quality,generate});
    return {...result,imageDataUrl,generation_version:QUALITY_VERSION,limitations:[
     ...(input._references?[referenceContextText(input._references.context)]:[]),
-    '画像の自動確認を行いました。文字、人物、写真の保持は公開前にもご確認ください。'
+    '画像の自動確認を行いました。文字、人物、写真の保持は公開前にもご確認ください。',
+    ...(layoutVariation?['自動選択した構図と、完成画像の構図には違いがあります。']:[])
    ]};
   }catch(error){
    // Only fall back before any image generation or quality verdict.

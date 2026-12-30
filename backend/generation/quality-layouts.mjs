@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 export const catalogue=JSON.parse(readFileSync(new URL('./samune-kobo-layouts.json',import.meta.url),'utf8'));
 if(catalogue.patterns.length!==30||new Set(catalogue.patterns.map(p=>p.id)).size!==30)throw Error('Invalid layout catalogue');
-export const QUALITY_VERSION='ai-complete-0.19.4';
+export const QUALITY_VERSION='ai-complete-0.19.5';
 export const visualChoices={
  framing:{
   scene_wide:'The setting leads. Preserve the broad scene and place the visible human or object at its edge when the source permits. If zooming out would invent content, fit the whole frame as an inset or choose another framing.',

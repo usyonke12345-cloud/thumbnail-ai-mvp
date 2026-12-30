@@ -1,13 +1,14 @@
 import {ApiError} from '../../shared/contracts.mjs';
 import {layoutCandidates,catalogue,visualChoices,qualityInstructions} from './quality-layouts.mjs';
-export const defects=['invented_person','identity_changed','source_changed','wrong_text','clipped_text','unreadable_text','weak_subject','poor_balance','unsupported_fact','missing_source','layout_not_followed'];
+export const defects=['invented_person','identity_changed','source_changed','wrong_text','clipped_text','unreadable_text','weak_subject','poor_balance','unsupported_fact','missing_source','layout_not_followed','explicit_constraint_violated'];
 const dimensions=Object.keys(catalogue.global_rules.score);
 const object=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const assessmentSchema=object({scores:object(Object.fromEntries(dimensions.map(k=>[k,{type:'integer',minimum:0,maximum:100}]))),defects:{type:'array',items:{type:'string',enum:defects},maxItems:defects.length}});
 export function assessment(value){
  if(!value||!value.scores||dimensions.some(k=>!Number.isInteger(value.scores[k])||value.scores[k]<0||value.scores[k]>100)||!Array.isArray(value.defects)||value.defects.some(x=>!defects.includes(x)))throw Error('Invalid review');
  const score=dimensions.reduce((sum,k)=>sum+value.scores[k]*catalogue.global_rules.score[k]/100,0);
- return {scores:Object.fromEntries(dimensions.map(key=>[key,value.scores[key]])),defects:[...new Set(value.defects)],score:Math.round(score),pass:value.defects.length===0&&score>=80};
+ const usable=score>=80&&value.defects.every(defect=>defect==='layout_not_followed');
+ return {scores:Object.fromEntries(dimensions.map(key=>[key,value.scores[key]])),defects:[...new Set(value.defects)],score:Math.round(score),pass:usable&&value.defects.length===0,usable};
 }
 export function createQualityReviewer({apiKey,model='gpt-4.1-mini',fetchImpl=fetch,timeoutMs=25000}={}){
  async function request(input,instruction,schema,output){
@@ -75,7 +76,7 @@ export function createQualityReviewer({apiKey,model='gpt-4.1-mini',fetchImpl=fet
    return assessment(await request(input,[
     'Compare generated output to original sources and requested copy. Score each dimension 0..100 using topic fit, focal subject, small-screen readability at 320x180, composition and visual quality. Identify all visible defects.',
     'Flag invented people, changed identity, changed scenery or products beyond the allowed edits, inaccurate or clipped copy, unsupported facts and omitted source images. Source-only people do not establish fidelity of the rest of the photo.',
-    'Check separately whether the planned framing, text zone and typography are visible in the actual image. If any essential planned change is missing, mark layout_not_followed. For example, a new line break does not satisfy a requested inset or close crop. Do not penalize a departure required to preserve photographic content or honor explicit user settings.',
+    'Check separately whether the planned framing, text zone and typography are visible in the actual image. Use layout_not_followed only for a departure from the application’s automatic suggestion. If the result violates explicit user placement, edit scope, or a material constraint in the revision request, mark explicit_constraint_violated. Do not penalize a departure required to preserve photographic content or honor explicit user settings.',
     input._sourceFrame?
      'The photo and text rectangles are produced by the application. Mode crop intentionally zooms the original photo to fill the whole canvas. Mode fit keeps the complete photo in an inset. Judge natural source fidelity, reading ease, balance and whether the headline is accurate. The exact planned headline is '+JSON.stringify(input._qualityPlan.headline)+'. Geometry: '+JSON.stringify(input._sourceFrame):
      'Agreed plan: '+qualityInstructions({...input,_qualityIssues:undefined})

@@ -41,7 +41,7 @@ test('same input: baseline uses one image call; improved selects food layout and
  const before=await generateComplete(input,{generate:baseline.generate});
  const after=await generateComplete(input,improved);
  assert.equal(before.generation_version,'ai-complete-0.18.0');
- assert.equal(after.generation_version,'ai-complete-0.19.4');
+ assert.equal(after.generation_version,'ai-complete-0.19.5');
  assert.equal(before.imageDataUrl,dataUrl(first));
  assert.equal(after.imageDataUrl,dataUrl(corrected));
  assert.equal(after.revision,undefined);
@@ -130,4 +130,24 @@ test('public fallback preserves one ordinary generation if the planner is unavai
  assert.equal(result.generation_version,'ai-complete-0.18.0');
  assert.equal(path.images.length,1);
  assert.equal(path.checks.length,1);
+});
+
+test('a high-quality repair is returned when its only remaining difference is the automatic layout',async()=>{
+ const path=setup([plan,{scores,defects:['source_changed']},{scores,defects:['layout_not_followed']}]);
+ const result=await generateComplete(input,path);
+ assert.equal(result.imageDataUrl,dataUrl(corrected));
+ assert.ok(result.limitations.some(note=>note.includes('構図には違い')));
+ assert.equal(path.audits[0].status,'accepted_layout_variation');
+ assert.equal(path.images.length,2);
+});
+
+test('automatic layout differences do not waive explicit instructions or a low quality score',async()=>{
+ const low=Object.fromEntries(Object.keys(scores).map(key=>[key,75]));
+ for(const final of [
+  {scores,defects:['layout_not_followed','explicit_constraint_violated']},
+  {scores:low,defects:['layout_not_followed']}
+ ]){
+  const path=setup([plan,{scores,defects:['source_changed']},final]);
+  await assert.rejects(generateComplete(input,path),error=>error.code==='QUALITY_REJECTED');
+ }
 });

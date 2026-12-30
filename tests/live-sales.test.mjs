@@ -160,7 +160,7 @@ test('live sales isolate test money, verify signed payment once, and debit only 
   assert.equal((await post(single,input,other)).status,402);
   const genKey=randomUUID(),result=await (await post(single,input,headers,genKey)).json();
   assert.equal(result.accountGeneration?.credits.available,14,JSON.stringify(result.error));
-  assert.equal(result.generation_version,'ai-complete-0.19.4');
+  assert.equal(result.generation_version,'ai-complete-0.19.5');
   assert.equal((await post(single,input,headers,genKey)).status,200);assert.equal(attempts,1);
   const parent=app.accounts.store.history(owner.id).images[0];
   assert.equal((await post(single,{...input,revision:{parentImageId:randomUUID(),instruction:'文字を大きく',imageDataUrl:dataUrl(output)}})).status,400);
